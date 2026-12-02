@@ -7,9 +7,11 @@ from typing import Annotated
 
 import typer
 
-from agenttrap.analyzer import analyze_repository
+from agenttrap.analyzer import AnalysisResult, analyze_repository
 from agenttrap.config import load_config
+from agenttrap.llm import ProviderRouter
 from agenttrap.logging_utils import setup_logging
+from agenttrap.synthesizer import synthesize_tasks
 
 app = typer.Typer(
     name="agenttrap",
@@ -61,9 +63,15 @@ def generate(
     """Synthesize adversarial Harbor tasks from analyzed seams."""
     cfg = load_config(config)
     logger = setup_logging(cfg.paths.runs_dir)
+    analysis_path = Path(cfg.paths.runs_dir) / "analysis.json"
+    if not analysis_path.exists():
+        raise typer.BadParameter(f"Missing {analysis_path}. Run `agenttrap analyze` first.")
+    analysis = AnalysisResult.model_validate_json(analysis_path.read_text(encoding="utf-8"))
+    router = ProviderRouter(cfg.llm)
     n = count if count is not None else cfg.synthesis.target_tasks
     logger.info("Starting task synthesis (target=%d, resume=%s)", n, resume)
-    typer.echo(f"generate: target={n}, resume={resume}")
+    records = synthesize_tasks(cfg, analysis, router, count=n, resume=resume)
+    typer.echo(f"Generated {len(records)} tasks in {cfg.paths.runs_dir}/tasks/")
 
 
 @app.command()

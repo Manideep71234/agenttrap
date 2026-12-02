@@ -8,7 +8,7 @@ repo:
 llm:
   providers:
     - name: "groq"
-      model: "llama-3.3-70b-versatile"
+      model: "openai/gpt-oss-120b"
       rpm_limit: 25
       rpd_limit: 900
     - name: "gemini"

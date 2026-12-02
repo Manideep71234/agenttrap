@@ -26,6 +26,10 @@ class LLMProviderError(RuntimeError):
 class LLMBackend(Protocol):
     """Protocol for a single LLM provider backend."""
 
+    def list_models(self) -> set[str]:
+        """Return the set of model IDs available from this provider."""
+        ...
+
     def complete(
         self,
         model: str,
@@ -86,6 +90,11 @@ class GroqBackend:
             raise LLMProviderError("GROQ_API_KEY is not set.")
         self._client = Groq(api_key=key)
 
+    def list_models(self) -> set[str]:
+        """Return available Groq model IDs."""
+        models = self._client.models.list()
+        return {m.id for m in models.data if getattr(m, "id", None)}
+
     def complete(
         self,
         model: str,
@@ -116,6 +125,15 @@ class GeminiBackend:
         if not key:
             raise LLMProviderError("GEMINI_API_KEY is not set.")
         self._client = genai.Client(api_key=key)
+
+    def list_models(self) -> set[str]:
+        """Return available Gemini model IDs (normalized without `models/` prefix)."""
+        ids: set[str] = set()
+        for m in self._client.models.list():
+            name = getattr(m, "name", "") or ""
+            if name:
+                ids.add(name.removeprefix("models/"))
+        return ids
 
     def complete(
         self,
@@ -167,6 +185,21 @@ class ProviderRouter:
         if provider_name == "gemini":
             return GeminiBackend()
         raise LLMProviderError(f"Unknown LLM provider: {provider_name}")
+
+    def validate_models(self) -> None:
+        """Validate every configured model against its provider's list-models API."""
+        for p_cfg in self.config.providers:
+            backend = self._get_backend(p_cfg.name)
+            available = backend.list_models()
+            if p_cfg.model not in available:
+                sample = sorted(available)[:8]
+                raise LLMProviderError(
+                    f"Configured model '{p_cfg.model}' not found on provider '{p_cfg.name}'. "
+                    f"Available sample: {sample}"
+                )
+        logger.info(
+            "Validated %d configured LLM model(s) via provider APIs", len(self.config.providers)
+        )
 
     def _call_with_backoff(
         self,

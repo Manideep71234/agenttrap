@@ -16,14 +16,21 @@ from agenttrap.synthesizer import active_trap_categories, synthesize_single_task
 
 
 class _FailingBackend:
+    def list_models(self) -> set[str]:
+        return {"llama-3.3-70b-versatile"}
+
     def complete(self, model: str, system_prompt: str, user_prompt: str, temperature: float) -> str:
         raise RuntimeError("429 Too Many Requests")
 
 
 class _RepairingBackend:
-    def __init__(self, responses: list[str]) -> None:
+    def __init__(self, responses: list[str], models: set[str] | None = None) -> None:
         self._responses = list(responses)
+        self._models = models or {"llama-3.3-70b-versatile", "gemini-2.5-flash", "m1"}
         self.calls = 0
+
+    def list_models(self) -> set[str]:
+        return set(self._models)
 
     def complete(self, model: str, system_prompt: str, user_prompt: str, temperature: float) -> str:
         self.calls += 1
@@ -157,3 +164,30 @@ def test_concurrency_rejected_when_flag_off(tmp_path: Path) -> None:
         synthesize_single_task(
             router, cfg, seam, TrapCategory.BOUNDARY_OVERFLOW, "", "task_001", 1
         )
+
+
+def test_validate_models_fails_fast_on_unknown_model(tmp_path: Path) -> None:
+    from agenttrap.llm import LLMProviderError
+
+    llm_cfg = LLMConfig(
+        providers=[LLMProviderConfig(name="groq", model="nonexistent-model")],
+        cache_dir=str(tmp_path / "cache"),
+    )
+    router = ProviderRouter(
+        llm_cfg,
+        cache=DiskLLMCache(tmp_path / "cache"),
+        backends={"groq": _RepairingBackend([], models={"llama-3.3-70b-versatile"})},
+    )
+    with pytest.raises(LLMProviderError, match="nonexistent-model"):
+        router.validate_models()
+
+    llm_cfg_ok = LLMConfig(
+        providers=[LLMProviderConfig(name="groq", model="llama-3.3-70b-versatile")],
+        cache_dir=str(tmp_path / "cache"),
+    )
+    router_ok = ProviderRouter(
+        llm_cfg_ok,
+        cache=DiskLLMCache(tmp_path / "cache"),
+        backends={"groq": _RepairingBackend([], models={"llama-3.3-70b-versatile"})},
+    )
+    router_ok.validate_models()

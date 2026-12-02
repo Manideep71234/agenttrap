@@ -71,6 +71,7 @@ def generate(
         raise typer.BadParameter(f"Missing {analysis_path}. Run `agenttrap analyze` first.")
     analysis = AnalysisResult.model_validate_json(analysis_path.read_text(encoding="utf-8"))
     router = ProviderRouter(cfg.llm)
+    router.validate_models()
     n = count if count is not None else cfg.synthesis.target_tasks
     logger.info("Starting task synthesis (target=%d, resume=%s)", n, resume)
     records = synthesize_tasks(cfg, analysis, router, count=n, resume=resume)

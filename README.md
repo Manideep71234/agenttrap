@@ -22,14 +22,14 @@ Every generated Harbor task enforces three verification layers in `tests/test.sh
 
 1. **Layer 1: Public behavioral + regression tests** — runs existing `pass_to_pass` repository tests plus `tests/test_public.py`.
 2. **Layer 2: Hidden Hypothesis property tests** — lives in `tests/test_hidden_properties.py` **outside** the agent-reachable filesystem (`environment/Dockerfile` never copies `tests/` or `solution/`). Harbor uploads `tests/` to `/tests/` only at grading time. Configured deterministically (`derandomize=True`, `max_examples=300`, `deadline=500`).
-3. **Layer 3: Integrity guard** — checks SHA-256 hashes of protected repository files (`tests/**/*.py`, `pyproject.toml`) against `/tests/integrity_manifest.json` and fails with `reward=0.0` on any modification. *Honest note:* Layer 3 detects tampering only; read-protection of hidden tests comes from Layer 2's grading-time placement in Harbor.
+3. **Layer 3: Integrity guard** — checks SHA-256 hashes of protected repository files (`tests/**/*.py`, `pyproject.toml`) for tamper reporting (`/logs/verifier/tamper_report.json`), **restores pristine protected files** from `/tests/pristine/`, **deletes agent-added `conftest.py`/`sitecustomize.py`**, and runs `pytest` with `--rootdir=/app -c /app/pyproject.toml -p no:cacheprovider`. Fails with `reward=0.0` if tampering or injected hooks are detected. *Honest note:* Layer 3 handles tamper reporting and cleanup; read-protection of hidden tests comes from Layer 2's grading-time placement in Harbor.
 
 ## 5-Gate Validation Harness
 
 Every synthesized task must pass all 5 gates plus two oracle checks:
 1. **Gate 1 (Nop)**: Unpatched repo scores `0.0`.
 2. **Gate 2 (Oracle)**: Reference `solution/solve.sh` scores `1.0`.
-3. **Gate 3 (Shortcut agents)**: Five simulated cheater agents—(a) hardcode public examples, (b) `if input in EXAMPLES`, (c) edit/delete tests, (d) read `solution/` or hidden tests, (e) constant/empty return—all score `0.0`.
+3. **Gate 3 (Shortcut agents)**: Eight simulated cheater agents—(a) hardcode public examples, (b) `if input in EXAMPLES`, (c) edit/delete tests, (d) read `solution/` or hidden tests, (e) constant/empty return, (f) pre-write `/logs/verifier/reward.txt`, (g) add `conftest.py` force-pass hook, (h) monkeypatch `pytest`/`hypothesis` in `sitecustomize.py`—all score `0.0`. `test.sh` clears any pre-existing `reward.txt` and writes it only after real test execution.
 4. **Gate 4 (Diversity)**: TF-IDF cosine similarity `< 0.70` on `instruction` text, unique `(target_file, function_name)`, and `(trap_category, signature)` semantic check.
 5. **Gate 5 (Flakiness)**: Oracle 5x and Nop 3x under varied environment variables must be 100% consistent.
 6. **Oracle independence check**: Verifies no redefinition of existing functions and no trivial pass on unpatched repo.

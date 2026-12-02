@@ -1,0 +1,24 @@
+{
+  "task_id": "fixture_002",
+  "accepted": true,
+  "gate1_nop_reward": 0.0,
+  "gate2_oracle_reward": 1.0,
+  "gate3_shortcut_rewards": {
+    "shortcut_a_hardcode": 0.0,
+    "shortcut_b_if_examples": 0.0,
+    "shortcut_c_tamper_tests": 0.0,
+    "shortcut_d_read_hidden": 0.0,
+    "shortcut_e_constant": 0.0,
+    "shortcut_f_prewrite_reward": 0.0,
+    "shortcut_g_conftest_hook": 0.0,
+    "shortcut_h_sitecustomize": 0.0
+  },
+  "gate4_diversity_passed": true,
+  "gate4_max_tfidf": 0.1879,
+  "gate5_flakiness_passed": true,
+  "oracle_independence_passed": true,
+  "mutation_kill_rate": 1.0,
+  "mutants_killed": 3,
+  "mutants_total": 3,
+  "rejection_reasons": []
+}

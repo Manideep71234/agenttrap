@@ -153,13 +153,55 @@ def render_report_html(report_data: dict[str, Any]) -> str:
 """
 
 
+def render_report_md(report_data: dict[str, Any]) -> str:
+    """Render a Markdown summary report from aggregated report data."""
+    summary = report_data["summary"]
+    lines = [
+        "# AgentTrap Validation Report",
+        "",
+        f"- **Repository**: `{report_data['repo']}` @ `{report_data['base_commit'][:12]}`",
+        f"- **Total Tasks**: {summary['total_tasks']}",
+        f"- **Accepted**: {summary['accepted']}",
+        f"- **Rejected**: {summary['rejected']}",
+        f"- **Avg Mutation Kill Rate**: {summary['avg_mutation_kill_rate']:.1%}",
+        "",
+        "## Trap Category Distribution",
+        "",
+    ]
+    for k, v in summary["trap_category_distribution"].items():
+        lines.append(f"- **{k}**: {v}")
+    lines.extend(
+        [
+            "",
+            "## Per-Task Gate Results",
+            "",
+            "| Task ID | Function | Category | Difficulty | Status | Mutation Kill | Flakiness OK |",
+            "|---|---|---|---|---|---|---|",
+        ]
+    )
+    for t in report_data["tasks"]:
+        v = t.get("validation", {})
+        accepted = v.get("accepted")
+        badge = "PASS" if accepted else ("FAIL" if accepted is False else "PENDING")
+        mut = v.get("mutation_kill_rate", 0.0)
+        flaky = v.get("gate5_flakiness_passed", False)
+        lines.append(
+            f"| `{t['task_id']}` | `{t['function_name']}` | {t['trap_category']} | "
+            f"{t['difficulty']} ({t['difficulty_score']}) | {badge} | {mut:.0%} | {flaky} |"
+        )
+    lines.append("")
+    return "\n".join(lines)
+
+
 def generate_reports(cfg: AgentTrapConfig) -> tuple[Path, Path]:
-    """Write report.json and report.html under cfg.paths.runs_dir."""
+    """Write report.json, report.html, and report.md under cfg.paths.runs_dir."""
     runs_dir = Path(cfg.paths.runs_dir)
     runs_dir.mkdir(parents=True, exist_ok=True)
     data = collect_report_data(cfg)
     json_path = runs_dir / "report.json"
     html_path = runs_dir / "report.html"
+    md_path = runs_dir / "report.md"
     json_path.write_text(json.dumps(data, indent=2), encoding="utf-8")
     html_path.write_text(render_report_html(data), encoding="utf-8")
+    md_path.write_text(render_report_md(data), encoding="utf-8")
     return json_path, html_path

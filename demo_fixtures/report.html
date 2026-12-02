@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>AgentTrap Validation Report</title>
+  <style>
+    body { font-family: system-ui, sans-serif; margin: 2rem; color: #1f2937; }
+    .cards { display: flex; gap: 1rem; margin-bottom: 1.5rem; }
+    .card { border: 1px solid #d1d5db; border-radius: 8px; padding: 1rem 1.25rem; }
+    table { border-collapse: collapse; width: 100%; font-size: 0.9rem; }
+    th, td { border: 1px solid #e5e7eb; padding: 0.5rem; text-align: left; }
+    th { background: #f3f4f6; }
+  </style>
+</head>
+<body>
+  <h1>AgentTrap Validation Report</h1>
+  <p>Repository: <code>itsdangerous</code> @
+     <code>672971d66a2e</code></p>
+  <div class="cards">
+    <div class="card"><b>Total Tasks</b><br>3</div>
+    <div class="card"><b>Accepted</b><br>3</div>
+    <div class="card"><b>Rejected</b><br>0</div>
+    <div class="card"><b>Avg Mutation Kill</b><br>100.0%</div>
+  </div>
+  <h2>Trap Category Distribution</h2>
+  <ul><li><b>Boundary/Overflow</b>: 1</li><li><b>Round-Trip/Invariant</b>: 1</li><li><b>State-Mutation/Idempotency</b>: 1</li></ul>
+  <h2>Per-Task Gate Results</h2>
+  <table>
+    <thead>
+      <tr>
+        <th>Task ID</th><th>Function</th><th>Trap Category</th>
+        <th>Difficulty</th><th>Status</th><th>Mutation Kill</th>
+        <th>Flakiness OK</th><th>Rejection Reasons</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr><td>fixture_001</td><td><code>bounded_b64_encode</code></td><td>Boundary/Overflow</td><td>medium (72.0)</td><td>PASS</td><td>100%</td><td>True</td><td></td></tr><tr><td>fixture_002</td><td><code>canonical_int_roundtrip</code></td><td>Round-Trip/Invariant</td><td>medium (68.0)</td><td>PASS</td><td>100%</td><td>True</td><td></td></tr><tr><td>fixture_003</td><td><code>normalize_separator</code></td><td>State-Mutation/Idempotency</td><td>medium (74.0)</td><td>PASS</td><td>100%</td><td>True</td><td></td></tr>
+    </tbody>
+  </table>
+</body>
+</html>

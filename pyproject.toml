@@ -25,6 +25,10 @@ dev = [
     "ruff==0.17.6",
     "pytest==9.2.0",
 ]
+ui = [
+    "fastapi>=0.115.0",
+    "uvicorn>=0.32.0",
+]
 
 [project.scripts]
 agenttrap = "agenttrap.cli:app"

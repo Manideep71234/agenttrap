@@ -4,10 +4,24 @@ from __future__ import annotations
 
 import json
 import logging
+import re
 import sys
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
+
+_SECRET_PATTERNS = [
+    re.compile(r"gsk_[A-Za-z0-9_-]{10,}"),
+    re.compile(r"AIza[A-Za-z0-9_-]{15,}"),
+]
+
+
+def redact_secrets(text: str) -> str:
+    """Redact known API key patterns from log lines."""
+    out = text
+    for pat in _SECRET_PATTERNS:
+        out = pat.sub("[REDACTED_KEY]", out)
+    return out
 
 
 class JsonLineFormatter(logging.Formatter):
@@ -18,13 +32,13 @@ class JsonLineFormatter(logging.Formatter):
             "ts": datetime.now(UTC).isoformat(),
             "level": record.levelname,
             "logger": record.name,
-            "msg": record.getMessage(),
+            "msg": redact_secrets(record.getMessage()),
         }
         extra_data = getattr(record, "extra_data", None)
         if isinstance(extra_data, dict):
             payload["data"] = extra_data
         if record.exc_info:
-            payload["exc"] = self.formatException(record.exc_info)
+            payload["exc"] = redact_secrets(self.formatException(record.exc_info))
         return json.dumps(payload, ensure_ascii=False)
 
 

@@ -118,12 +118,50 @@ def build(
 def report(
     config: ConfigOpt = Path("config.yaml"),
 ) -> None:
-    """Generate report.html and report.json from validation results."""
+    """Generate report.html, report.json, and report.md from validation results."""
     cfg = load_config(config)
     logger = setup_logging(cfg.paths.runs_dir)
     json_path, html_path = generate_reports(cfg)
     logger.info("Generated reports: %s, %s", json_path, html_path)
-    typer.echo(f"Generated {json_path} and {html_path}")
+    typer.echo(f"Generated {json_path}, {html_path}, and {html_path.with_suffix('.md')}")
+
+
+@app.command()
+def ui(
+    host: Annotated[str, typer.Option("--host", help="Bind host (loopback recommended)")] = "127.0.0.1",
+    port: Annotated[int, typer.Option("--port", help="Bind port")] = 8000,
+    open_browser: Annotated[
+        bool, typer.Option("--open", help="Open dashboard in default browser")
+    ] = False,
+    config: ConfigOpt = Path("config.yaml"),
+) -> None:
+    """Launch the local AgentTrap Glassmorphic Pixel dashboard."""
+    try:
+        import uvicorn  # noqa: PLC0415
+    except ImportError as exc:
+        typer.echo(
+            "UI dependencies are not installed. Install with:\n  pip install 'agenttrap[ui]'",
+            err=True,
+        )
+        raise typer.Exit(code=1) from exc
+
+    if host not in ("127.0.0.1", "localhost", "::1"):
+        typer.echo(
+            f"WARNING: Binding dashboard to non-loopback host '{host}'. "
+            "AgentTrap UI has no authentication; expose only on trusted networks.",
+            err=True,
+        )
+
+    from agenttrap.web_ui import create_app  # noqa: PLC0415
+
+    app_instance = create_app(config_path=config)
+    if open_browser:
+        import threading  # noqa: PLC0415
+        import webbrowser  # noqa: PLC0415
+
+        threading.Timer(1.0, lambda: webbrowser.open(f"http://{host}:{port}")).start()
+
+    uvicorn.run(app_instance, host=host, port=port)
 
 
 if __name__ == "__main__":

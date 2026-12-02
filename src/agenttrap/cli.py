@@ -12,6 +12,7 @@ from agenttrap.config import load_config
 from agenttrap.llm import ProviderRouter
 from agenttrap.logging_utils import setup_logging
 from agenttrap.synthesizer import synthesize_tasks
+from agenttrap.validator import validate_all_tasks
 
 app = typer.Typer(
     name="agenttrap",
@@ -80,12 +81,19 @@ def validate(
     resume: Annotated[
         bool, typer.Option("--resume", help="Skip already-validated tasks")
     ] = False,
+    local: Annotated[
+        bool, typer.Option("--local", help="Use local subprocess runner instead of Docker")
+    ] = False,
 ) -> None:
     """Run the 5-gate validation harness on synthesized tasks."""
     cfg = load_config(config)
     logger = setup_logging(cfg.paths.runs_dir)
-    logger.info("Starting 5-gate validation (resume=%s)", resume)
-    typer.echo(f"validate: resume={resume}")
+    logger.info("Starting 5-gate validation (resume=%s, docker=%s)", resume, not local)
+    results = validate_all_tasks(cfg, resume=resume, use_docker=not local)
+    passed = sum(1 for r in results if r.accepted)
+    typer.echo(
+        f"Validated {len(results)} tasks: {passed} accepted, {len(results) - passed} rejected"
+    )
 
 
 @app.command()

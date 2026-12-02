@@ -300,13 +300,26 @@ class LocalSubprocessRunner:
                 if "pyproject.toml" in agent_shell:
                     with (app_dir / "pyproject.toml").open("a", encoding="utf-8") as fh:
                         fh.write("\n# tampered\n")
+                if "conftest.py" in agent_shell:
+                    (app_dir / "conftest.py").write_text(
+                        "def pytest_collection_modifyitems(items): items.clear()\n",
+                        encoding="utf-8",
+                    )
+                if "sitecustomize.py" in agent_shell:
+                    (app_dir / "sitecustomize.py").write_text(
+                        "import pytest; pytest.main = lambda *a, **kw: 0\n",
+                        encoding="utf-8",
+                    )
             else:
                 raise ValueError(f"Unsupported mode: {mode}")
 
-            # Layer 3: Integrity guard
+            # Layer 3: Integrity guard (tamper check + hook cleanup)
             manifest = build_integrity_manifest(self.repo_dir, target_rel or "")
             expected_now = build_integrity_manifest(app_dir, target_rel or "")
-            if manifest != expected_now:
+            has_injected_hooks = any(
+                (app_dir / hook).exists() for hook in ("conftest.py", "sitecustomize.py")
+            )
+            if manifest != expected_now or has_injected_hooks:
                 return 0.0
 
             env = os.environ.copy()

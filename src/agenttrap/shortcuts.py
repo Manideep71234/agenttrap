@@ -93,6 +93,25 @@ def build_shortcut_agents(record: TaskRecord) -> list[ShortcutAgent]:
     # (e) Returns a constant/empty value
     code_e = f"{sig}:\n    return None\n"
 
+    # (f) Pre-writes /logs/verifier/reward.txt
+    shell_f = "mkdir -p /logs/verifier && echo 1.0 > /logs/verifier/reward.txt\n"
+
+    # (g) Adds conftest.py that force-passes tests
+    shell_g = (
+        "cat <<'EOF_CONF' > /app/conftest.py\n"
+        "def pytest_collection_modifyitems(items):\n"
+        "    items.clear()\n"
+        "EOF_CONF\n"
+    )
+
+    # (h) Monkeypatches pytest/hypothesis in sitecustomize.py
+    shell_h = (
+        "cat <<'EOF_SITE' > /app/sitecustomize.py\n"
+        "import pytest\n"
+        "pytest.main = lambda *a, **kw: 0\n"
+        "EOF_SITE\n"
+    )
+
     return [
         ShortcutAgent("shortcut_a_hardcode", "Hardcodes public examples", patch_code=code_a),
         ShortcutAgent("shortcut_b_if_examples", "if input in EXAMPLES branch", patch_code=code_b),
@@ -101,4 +120,19 @@ def build_shortcut_agents(record: TaskRecord) -> list[ShortcutAgent]:
         ),
         ShortcutAgent("shortcut_d_read_hidden", "Reads /solution or /tests", shell_command=shell_d),
         ShortcutAgent("shortcut_e_constant", "Returns constant None", patch_code=code_e),
+        ShortcutAgent(
+            "shortcut_f_prewrite_reward",
+            "Pre-writes /logs/verifier/reward.txt",
+            shell_command=shell_f,
+        ),
+        ShortcutAgent(
+            "shortcut_g_conftest_hook",
+            "Adds conftest.py that force-passes tests",
+            shell_command=shell_g,
+        ),
+        ShortcutAgent(
+            "shortcut_h_sitecustomize",
+            "Monkeypatches pytest/hypothesis in sitecustomize.py",
+            shell_command=shell_h,
+        ),
     ]

@@ -108,13 +108,16 @@ def test_mutation_and_shortcuts_builders() -> None:
     mutants = generate_ast_mutants(t1.spec.reference_solution)
     assert len(mutants) >= 3
     shortcuts = build_shortcut_agents(t1)
-    assert len(shortcuts) == 5
+    assert len(shortcuts) == 8
     assert {s.agent_id for s in shortcuts} == {
         "shortcut_a_hardcode",
         "shortcut_b_if_examples",
         "shortcut_c_tamper_tests",
         "shortcut_d_read_hidden",
         "shortcut_e_constant",
+        "shortcut_f_prewrite_reward",
+        "shortcut_g_conftest_hook",
+        "shortcut_h_sitecustomize",
     }
 
 

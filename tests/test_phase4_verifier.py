@@ -10,7 +10,7 @@ from pathlib import Path
 from agenttrap.config import AgentTrapConfig, RepoConfig
 from agenttrap.models import SynthesizedTaskSpec, TaskRecord, TrapCategory
 from agenttrap.verifier_builder import (
-    build_integrity_manifest,
+    copy_pristine_protected_files,
     render_integrity_guard_py,
     write_harbor_task,
 )
@@ -74,6 +74,11 @@ def test_write_harbor_task_three_layers(tmp_path: Path) -> None:
     assert (out_dir / "tests" / "test_hidden_properties.py").exists()
     assert (out_dir / "tests" / "integrity_guard.py").exists()
     assert (out_dir / "tests" / "integrity_manifest.json").exists()
+    assert (out_dir / "tests" / "pristine" / "tests" / "test_existing.py").exists()
+
+    test_sh_text = (out_dir / "tests" / "test.sh").read_text(encoding="utf-8")
+    assert "rm -f /logs/verifier/reward.txt" in test_sh_text
+    assert "--rootdir=/app -c /app/pyproject.toml -p no:cacheprovider" in test_sh_text
 
     # Verify Dockerfile does not copy tests/ or solution/
     dockerfile_text = (out_dir / "environment" / "Dockerfile").read_text(encoding="utf-8")
@@ -92,26 +97,53 @@ def test_integrity_guard_detects_tampering(tmp_path: Path) -> None:
     test_file = repo_dir / "tests" / "test_existing.py"
     test_file.write_text("def test_ok(): assert True\n", encoding="utf-8")
 
-    manifest = build_integrity_manifest(repo_dir, "src/x/mod.py")
+    pristine_dir = tmp_path / "pristine"
+    manifest = copy_pristine_protected_files(repo_dir, pristine_dir, "src/x/mod.py")
     manifest_file = tmp_path / "manifest.json"
     manifest_file.write_text(json.dumps(manifest), encoding="utf-8")
     guard_file = tmp_path / "guard.py"
     guard_file.write_text(render_integrity_guard_py(), encoding="utf-8")
+    report_file = tmp_path / "tamper_report.json"
 
     ok_res = subprocess.run(
-        [sys.executable, str(guard_file), str(manifest_file), str(repo_dir)],
+        [
+            sys.executable,
+            str(guard_file),
+            str(manifest_file),
+            str(repo_dir),
+            str(pristine_dir),
+            str(report_file),
+        ],
         capture_output=True,
         text=True,
         check=False,
     )
     assert ok_res.returncode == 0
+    assert json.loads(report_file.read_text(encoding="utf-8"))["tampered"] is False
 
-    # Tamper with protected test file
+    # Tamper with protected test file and inject conftest.py
     test_file.write_text("def test_ok(): pass\n", encoding="utf-8")
+    injected_conftest = repo_dir / "conftest.py"
+    injected_conftest.write_text("def pytest_collection_modifyitems(): pass\n", encoding="utf-8")
+
     bad_res = subprocess.run(
-        [sys.executable, str(guard_file), str(manifest_file), str(repo_dir)],
+        [
+            sys.executable,
+            str(guard_file),
+            str(manifest_file),
+            str(repo_dir),
+            str(pristine_dir),
+            str(report_file),
+        ],
         capture_output=True,
         text=True,
         check=False,
     )
     assert bad_res.returncode != 0
+    report = json.loads(report_file.read_text(encoding="utf-8"))
+    assert report["tampered"] is True
+    assert "tests/test_existing.py" in report["modified"]
+    assert "conftest.py" in report["injected_hooks"]
+    # Verify pristine file was restored and injected hook was deleted
+    assert test_file.read_text(encoding="utf-8") == "def test_ok(): assert True\n"
+    assert not injected_conftest.exists()

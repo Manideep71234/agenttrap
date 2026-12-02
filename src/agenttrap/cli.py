@@ -7,6 +7,7 @@ from typing import Annotated
 
 import typer
 
+from agenttrap.analyzer import analyze_repository
 from agenttrap.config import load_config
 from agenttrap.logging_utils import setup_logging
 
@@ -25,13 +26,26 @@ def analyze(
     output: Annotated[
         Path | None, typer.Option("--output", "-o", help="Output path for analysis.json")
     ] = None,
+    test_runs: Annotated[
+        int, typer.Option("--test-runs", help="Number of pytest runs for flakiness check")
+    ] = 3,
+    skip_tests: Annotated[
+        bool, typer.Option("--skip-tests", help="Skip running baseline pytest suite")
+    ] = False,
 ) -> None:
     """Analyze target repository seams and record stable pass_to_pass tests."""
     cfg = load_config(config)
     logger = setup_logging(cfg.paths.runs_dir)
     out_path = output or (Path(cfg.paths.runs_dir) / "analysis.json")
+    out_path.parent.mkdir(parents=True, exist_ok=True)
     logger.info("Starting repository analysis -> %s", out_path)
-    typer.echo(f"analyze: configured for {cfg.repo.name}@{cfg.repo.base_commit[:8]} -> {out_path}")
+    result = analyze_repository(cfg, runs=test_runs, skip_tests=skip_tests)
+    out_path.write_text(result.model_dump_json(indent=2), encoding="utf-8")
+    typer.echo(
+        f"Analyzed {result.repo_name}@{result.base_commit[:8]}: "
+        f"{len(result.seams)} modules, {len(result.pass_to_pass)} stable tests, "
+        f"{len(result.flaky_tests)} flaky dropped -> {out_path}"
+    )
 
 
 @app.command()

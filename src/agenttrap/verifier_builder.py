@@ -17,12 +17,9 @@ from agenttrap.models import TaskRecord
 
 
 def compute_sha256(path: Path) -> str:
-    """Compute hex SHA-256 digest of a file."""
-    h = hashlib.sha256()
-    with path.open("rb") as fh:
-        for chunk in iter(lambda: fh.read(65536), b""):
-            h.update(chunk)
-    return h.hexdigest()
+    """Compute hex SHA-256 digest of a file (normalizing CRLF to LF for cross-OS parity)."""
+    data = path.read_bytes().replace(b"\r\n", b"\n")
+    return hashlib.sha256(data).hexdigest()
 
 
 def build_integrity_manifest(repo_dir: Path, target_file: str) -> dict[str, str]:
@@ -79,7 +76,7 @@ def render_dockerfile(cfg: AgentTrapConfig) -> str:
         f"FROM python:{py_ver}-slim\n\n"
         "RUN apt-get update && apt-get install -y --no-install-recommends git \\\n"
         "    && rm -rf /var/lib/apt/lists/*\n\n"
-        "RUN pip install --no-cache-dir pytest==9.2.0 hypothesis==6.170.27\n\n"
+        "RUN pip install --no-cache-dir pytest==9.2.0 hypothesis==6.170.27 freezegun\n\n"
         "WORKDIR /app\n"
         f"RUN git clone {cfg.repo.url} /app \\\n"
         f"    && git checkout --force {cfg.repo.base_commit} \\\n"
@@ -130,11 +127,8 @@ from pathlib import Path
 
 
 def sha256_file(path: Path) -> str:
-    h = hashlib.sha256()
-    with path.open("rb") as fh:
-        for chunk in iter(lambda: fh.read(65536), b""):
-            h.update(chunk)
-    return h.hexdigest()
+    data = path.read_bytes().replace(b"\\r\\n", b"\\n")
+    return hashlib.sha256(data).hexdigest()
 
 
 def main() -> int:
@@ -218,7 +212,7 @@ def write_harbor_task(
     )
     (task_dir / "instruction.md").write_text(render_instruction_md(record), encoding="utf-8")
     (env_dir / "Dockerfile").write_text(render_dockerfile(cfg), encoding="utf-8")
-    (sol_dir / "solve.sh").write_text(render_solve_sh(record), encoding="utf-8")
+    (sol_dir / "solve.sh").write_text(render_solve_sh(record), encoding="utf-8", newline="\n")
 
     manifest = build_integrity_manifest(repo_dir, record.spec.target_file)
     (tests_dir / "integrity_manifest.json").write_text(
@@ -231,5 +225,5 @@ def write_harbor_task(
     (tests_dir / "test_hidden_properties.py").write_text(
         render_hidden_properties_py(cfg, record), encoding="utf-8"
     )
-    (tests_dir / "test.sh").write_text(render_test_sh(cfg), encoding="utf-8")
+    (tests_dir / "test.sh").write_text(render_test_sh(cfg), encoding="utf-8", newline="\n")
     return task_dir

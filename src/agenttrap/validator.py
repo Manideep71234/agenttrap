@@ -100,20 +100,26 @@ class DockerTrialRunner:
             agent_script = tmp / "agent_step.sh"
 
             if mode == "nop":
-                agent_script.write_text("#!/usr/bin/env bash\ntrue\n", encoding="utf-8")
+                agent_script.write_text(
+                    "#!/usr/bin/env bash\ntrue\n", encoding="utf-8", newline="\n"
+                )
             elif mode == "oracle":
-                agent_script.write_text(solve_sh.read_text(encoding="utf-8"), encoding="utf-8")
+                agent_script.write_text(
+                    solve_sh.read_text(encoding="utf-8"), encoding="utf-8", newline="\n"
+                )
             elif mode == "patch" and agent_patch_file and agent_patch_code is not None:
                 agent_script.write_text(
                     "#!/usr/bin/env bash\nset -euo pipefail\n"
                     f"cat <<'EOF_PATCH' >> /app/{agent_patch_file}\n\n"
                     f"{agent_patch_code}\nEOF_PATCH\n",
                     encoding="utf-8",
+                    newline="\n",
                 )
             elif mode == "shell" and agent_shell is not None:
                 agent_script.write_text(
                     f"#!/usr/bin/env bash\nset +e\n{agent_shell}\ntrue\n",
                     encoding="utf-8",
+                    newline="\n",
                 )
             else:
                 raise ValueError(f"Unsupported trial mode: {mode}")

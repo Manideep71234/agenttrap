@@ -128,7 +128,9 @@ def report(
 
 @app.command()
 def ui(
-    host: Annotated[str, typer.Option("--host", help="Bind host (loopback recommended)")] = "127.0.0.1",
+    host: Annotated[
+        str, typer.Option("--host", help="Bind host (loopback recommended)")
+    ] = "127.0.0.1",
     port: Annotated[int, typer.Option("--port", help="Bind port")] = 8000,
     open_browser: Annotated[
         bool, typer.Option("--open", help="Open dashboard in default browser")

@@ -175,7 +175,10 @@ def render_report_md(report_data: dict[str, Any]) -> str:
             "",
             "## Per-Task Gate Results",
             "",
-            "| Task ID | Function | Category | Difficulty | Status | Mutation Kill | Flakiness OK |",
+            (
+                "| Task ID | Function | Category | Difficulty | Status | "
+                "Mutation Kill | Flakiness OK |"
+            ),
             "|---|---|---|---|---|---|---|",
         ]
     )

@@ -1,0 +1,165 @@
+"""Report generator producing report.json and report.html from validation runs."""
+
+from __future__ import annotations
+
+import html
+import json
+from collections import Counter
+from pathlib import Path
+from typing import Any
+
+from agenttrap.config import AgentTrapConfig
+from agenttrap.difficulty import compute_difficulty
+from agenttrap.models import TaskRecord
+from agenttrap.validator import ValidationResult
+
+
+def collect_report_data(cfg: AgentTrapConfig) -> dict[str, Any]:
+    """Aggregate per-task validation, difficulty, and trap category stats."""
+    tasks_root = Path(cfg.paths.runs_dir) / "tasks"
+    entries: list[dict[str, Any]] = []
+    cat_counts: Counter[str] = Counter()
+    rejection_counts: Counter[str] = Counter()
+
+    if tasks_root.exists():
+        for task_dir in sorted(tasks_root.iterdir()):
+            spec_file = task_dir / "task.json"
+            val_file = task_dir / "validation.json"
+            if not spec_file.exists():
+                continue
+            record = TaskRecord.model_validate_json(spec_file.read_text(encoding="utf-8"))
+            cat_counts[record.spec.trap_category.value] += 1
+
+            val_data: dict[str, Any] = {}
+            diff_label = "unknown"
+            diff_score = 0.0
+            if val_file.exists():
+                val = ValidationResult.model_validate_json(val_file.read_text(encoding="utf-8"))
+                val_data = val.model_dump()
+                diff = compute_difficulty(record, val)
+                diff_label = diff.label
+                diff_score = diff.score
+                for r in val.rejection_reasons:
+                    rejection_counts[r] += 1
+
+            entries.append(
+                {
+                    "task_id": record.task_id,
+                    "function_name": record.function_name,
+                    "target_file": record.spec.target_file,
+                    "trap_category": record.spec.trap_category.value,
+                    "provider_used": record.provider_used,
+                    "status": record.status,
+                    "difficulty": diff_label,
+                    "difficulty_score": diff_score,
+                    "validation": val_data,
+                }
+            )
+
+    accepted_count = sum(1 for e in entries if e.get("validation", {}).get("accepted") is True)
+    rejected_count = sum(1 for e in entries if e.get("validation", {}).get("accepted") is False)
+    mut_rates = [
+        e["validation"]["mutation_kill_rate"]
+        for e in entries
+        if "mutation_kill_rate" in e.get("validation", {})
+    ]
+    avg_mutation = round(sum(mut_rates) / len(mut_rates), 4) if mut_rates else 0.0
+
+    return {
+        "repo": cfg.repo.name,
+        "base_commit": cfg.repo.base_commit,
+        "summary": {
+            "total_tasks": len(entries),
+            "accepted": accepted_count,
+            "rejected": rejected_count,
+            "avg_mutation_kill_rate": avg_mutation,
+            "trap_category_distribution": dict(cat_counts),
+            "rejection_reasons": dict(rejection_counts),
+        },
+        "tasks": entries,
+    }
+
+
+def render_report_html(report_data: dict[str, Any]) -> str:
+    """Render a self-contained HTML report from aggregated report data."""
+    summary = report_data["summary"]
+    rows = []
+    for t in report_data["tasks"]:
+        v = t.get("validation", {})
+        accepted = v.get("accepted")
+        badge = "PASS" if accepted else ("FAIL" if accepted is False else "PENDING")
+        mut = v.get("mutation_kill_rate", 0.0)
+        flaky = v.get("gate5_flakiness_passed", False)
+        reasons = "; ".join(v.get("rejection_reasons", []))
+        rows.append(
+            "<tr>"
+            f"<td>{html.escape(str(t['task_id']))}</td>"
+            f"<td><code>{html.escape(str(t['function_name']))}</code></td>"
+            f"<td>{html.escape(str(t['trap_category']))}</td>"
+            f"<td>{html.escape(str(t['difficulty']))} ({t['difficulty_score']})</td>"
+            f"<td>{badge}</td>"
+            f"<td>{mut:.0%}</td>"
+            f"<td>{flaky}</td>"
+            f"<td>{html.escape(reasons)}</td>"
+            "</tr>"
+        )
+
+    cat_items = "".join(
+        f"<li><b>{html.escape(k)}</b>: {v}</li>"
+        for k, v in summary["trap_category_distribution"].items()
+    )
+
+    return f"""<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>AgentTrap Validation Report</title>
+  <style>
+    body {{ font-family: system-ui, sans-serif; margin: 2rem; color: #1f2937; }}
+    .cards {{ display: flex; gap: 1rem; margin-bottom: 1.5rem; }}
+    .card {{ border: 1px solid #d1d5db; border-radius: 8px; padding: 1rem 1.25rem; }}
+    table {{ border-collapse: collapse; width: 100%; font-size: 0.9rem; }}
+    th, td {{ border: 1px solid #e5e7eb; padding: 0.5rem; text-align: left; }}
+    th {{ background: #f3f4f6; }}
+  </style>
+</head>
+<body>
+  <h1>AgentTrap Validation Report</h1>
+  <p>Repository: <code>{html.escape(report_data['repo'])}</code> @
+     <code>{html.escape(report_data['base_commit'][:12])}</code></p>
+  <div class="cards">
+    <div class="card"><b>Total Tasks</b><br>{summary['total_tasks']}</div>
+    <div class="card"><b>Accepted</b><br>{summary['accepted']}</div>
+    <div class="card"><b>Rejected</b><br>{summary['rejected']}</div>
+    <div class="card"><b>Avg Mutation Kill</b><br>{summary['avg_mutation_kill_rate']:.1%}</div>
+  </div>
+  <h2>Trap Category Distribution</h2>
+  <ul>{cat_items}</ul>
+  <h2>Per-Task Gate Results</h2>
+  <table>
+    <thead>
+      <tr>
+        <th>Task ID</th><th>Function</th><th>Trap Category</th>
+        <th>Difficulty</th><th>Status</th><th>Mutation Kill</th>
+        <th>Flakiness OK</th><th>Rejection Reasons</th>
+      </tr>
+    </thead>
+    <tbody>
+      {"".join(rows)}
+    </tbody>
+  </table>
+</body>
+</html>
+"""
+
+
+def generate_reports(cfg: AgentTrapConfig) -> tuple[Path, Path]:
+    """Write report.json and report.html under cfg.paths.runs_dir."""
+    runs_dir = Path(cfg.paths.runs_dir)
+    runs_dir.mkdir(parents=True, exist_ok=True)
+    data = collect_report_data(cfg)
+    json_path = runs_dir / "report.json"
+    html_path = runs_dir / "report.html"
+    json_path.write_text(json.dumps(data, indent=2), encoding="utf-8")
+    html_path.write_text(render_report_html(data), encoding="utf-8")
+    return json_path, html_path

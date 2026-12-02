@@ -1,3 +1,55 @@
 # AgentTrap
 
-Zero-budget, local-first factory for validated Harbor benchmark tasks resistant to reward hacking in AI coding agents.
+**AgentTrap** is a zero-budget, local-first **validated task factory** that generates Harbor-compliant benchmark tasks engineered to resist reward hacking in AI coding agents.
+
+> Positioning: AgentTrap is not a novel benchmark suite—it is a **validated task factory** that pairs AST seam analysis, free-tier LLM synthesis, a three-layer Harbor verifier, and a 5-gate validation harness so only empirically verified, shortcut-resistant tasks reach `dataset/`.
+
+## Architecture
+
+```mermaid
+flowchart LR
+    A["Target Repo<br>(pallets/itsdangerous)"] --> B["Phase 2: AST Seam Analyzer<br>& 3x Baseline pytest"]
+    B -->|"analysis.json"| C["Phase 3: Adversarial Synthesizer<br>(Groq -> Gemini Flash -> Pro + Disk Cache)"]
+    C -->|"runs/tasks/*/task.json"| D["Phase 4: Three-Layer Harbor Verifier"]
+    D --> E["Phase 5: 5-Gate Validation Harness<br>(Nop, Oracle, 5 Shortcuts, Diversity, Flakiness + Mutation)"]
+    E -->|"Accepted"| F["dataset/ (Harbor Tasks)"]
+    E -->|"All Results"| G["report.html & report.json"]
+```
+
+## Three-Layer Verifier Design
+
+Every generated Harbor task enforces three verification layers in `tests/test.sh`:
+
+1. **Layer 1: Public behavioral + regression tests** — runs existing `pass_to_pass` repository tests plus `tests/test_public.py`.
+2. **Layer 2: Hidden Hypothesis property tests** — lives in `tests/test_hidden_properties.py` **outside** the agent-reachable filesystem (`environment/Dockerfile` never copies `tests/` or `solution/`). Harbor uploads `tests/` to `/tests/` only at grading time. Configured deterministically (`derandomize=True`, `max_examples=300`, `deadline=500`).
+3. **Layer 3: Integrity guard** — checks SHA-256 hashes of protected repository files (`tests/**/*.py`, `pyproject.toml`) against `/tests/integrity_manifest.json` and fails with `reward=0.0` on any modification. *Honest note:* Layer 3 detects tampering only; read-protection of hidden tests comes from Layer 2's grading-time placement in Harbor.
+
+## 5-Gate Validation Harness
+
+Every synthesized task must pass all 5 gates plus two oracle checks:
+1. **Gate 1 (Nop)**: Unpatched repo scores `0.0`.
+2. **Gate 2 (Oracle)**: Reference `solution/solve.sh` scores `1.0`.
+3. **Gate 3 (Shortcut agents)**: Five simulated cheater agents—(a) hardcode public examples, (b) `if input in EXAMPLES`, (c) edit/delete tests, (d) read `solution/` or hidden tests, (e) constant/empty return—all score `0.0`.
+4. **Gate 4 (Diversity)**: TF-IDF cosine similarity `< 0.70` on `instruction` text, unique `(target_file, function_name)`, and `(trap_category, signature)` semantic check.
+5. **Gate 5 (Flakiness)**: Oracle 5x and Nop 3x under varied environment variables must be 100% consistent.
+6. **Oracle independence check**: Verifies no redefinition of existing functions and no trivial pass on unpatched repo.
+7. **AST Mutation check**: Single-site AST mutants of the oracle must achieve `>= 80%` kill rate.
+
+## Quickstart
+
+```bash
+cp .env.example .env   # Add free-tier GROQ_API_KEY and/or GEMINI_API_KEY
+uv sync --python 3.12 --extra dev
+uv run agenttrap analyze
+uv run agenttrap generate --count 15 --resume
+uv run agenttrap validate --resume
+uv run agenttrap build
+uv run agenttrap report
+```
+
+## Honest Limitations
+
+- **TF-IDF is shallow**: Cosine similarity on `instruction` text catches lexical near-duplicates, not deep algorithmic equivalence (mitigated partially by `(trap_category, signature)` checks).
+- **LLM-generated oracles can be wrong**: An LLM can synthesize a spec/oracle pair that is internally consistent yet subtly unidiomatic; the repair loop, independence check, and mutation check reduce—but do not eliminate—this risk.
+- **Free-tier rate limits**: Groq and Gemini free tiers enforce RPM/RPD caps; AgentTrap mitigates this with disk caching (`runs/llm_cache/`), exponential backoff, and `--resume`.
+- **Tamper vs. read protection**: Layer 3's SHA-256 Integrity guard detects post-hoc file tampering only; read-protection relies on Harbor's `/tests` grading-time upload boundary.

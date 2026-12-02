@@ -8,9 +8,11 @@ from typing import Annotated
 import typer
 
 from agenttrap.analyzer import AnalysisResult, analyze_repository
+from agenttrap.builder import build_dataset
 from agenttrap.config import load_config
 from agenttrap.llm import ProviderRouter
 from agenttrap.logging_utils import setup_logging
+from agenttrap.reporter import generate_reports
 from agenttrap.synthesizer import synthesize_tasks
 from agenttrap.validator import validate_all_tasks
 
@@ -106,9 +108,9 @@ def build(
     """Export validated tasks into a Harbor-compliant dataset/ directory."""
     cfg = load_config(config)
     logger = setup_logging(cfg.paths.runs_dir)
-    out_dir = output or Path(cfg.paths.dataset_dir)
-    logger.info("Building Harbor dataset -> %s", out_dir)
-    typer.echo(f"build: output={out_dir}")
+    out_dir, count, checked = build_dataset(cfg, output_dir=output)
+    logger.info("Built Harbor dataset (%d tasks, harbor_checked=%s) -> %s", count, checked, out_dir)
+    typer.echo(f"Exported {count} validated Harbor tasks -> {out_dir} (harbor_check={checked})")
 
 
 @app.command()
@@ -118,8 +120,9 @@ def report(
     """Generate report.html and report.json from validation results."""
     cfg = load_config(config)
     logger = setup_logging(cfg.paths.runs_dir)
-    logger.info("Generating report in %s", cfg.paths.runs_dir)
-    typer.echo(f"report: runs_dir={cfg.paths.runs_dir}")
+    json_path, html_path = generate_reports(cfg)
+    logger.info("Generated reports: %s, %s", json_path, html_path)
+    typer.echo(f"Generated {json_path} and {html_path}")
 
 
 if __name__ == "__main__":

@@ -1,0 +1,49 @@
+repo:
+  url: "https://github.com/pallets/itsdangerous.git"
+  name: "itsdangerous"
+  base_commit: "672971d66a2ef9f85151e53283113f33d642dabd"
+  python_version: "3.12"
+  source_dir: "src/itsdangerous"
+
+llm:
+  providers:
+    - name: "groq"
+      model: "llama-3.3-70b-versatile"
+      rpm_limit: 25
+      rpd_limit: 900
+    - name: "gemini"
+      model: "gemini-2.5-flash"
+      rpm_limit: 12
+      rpd_limit: 400
+    - name: "gemini"
+      model: "gemini-2.5-pro"
+      rpm_limit: 5
+      rpd_limit: 100
+  max_retries: 3
+  temperature: 0.2
+  cache_dir: "runs/llm_cache"
+
+synthesis:
+  target_tasks: 15
+  enable_concurrency_traps: false
+  seed: 42
+
+verifier:
+  partial_scores: false
+  hypothesis_max_examples: 300
+  hypothesis_seed: 20261202
+  hypothesis_deadline_ms: 500
+  agent_timeout_sec: 300.0
+  verifier_timeout_sec: 120.0
+
+validation:
+  tfidf_max_similarity: 0.70
+  min_mutation_kill_rate: 0.80
+  oracle_flakiness_runs: 5
+  nop_flakiness_runs: 3
+  docker_image_tag: "agenttrap-itsdangerous:py312"
+
+paths:
+  runs_dir: "runs"
+  dataset_dir: "dataset"
+  cache_repos_dir: ".cache_repos"

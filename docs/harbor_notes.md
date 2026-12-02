@@ -62,4 +62,12 @@ Queried from `https://pypi.org/pypi/<pkg>/json` on 2026-12-02:
 ## 6. Target Repository (`pallets/itsdangerous`)
 - Repository: `https://github.com/pallets/itsdangerous.git`
 - Pinned `base_commit`: `672971d66a2ef9f85151e53283113f33d642dabd`
-- Python requirement in `pyproject.toml`: `>=3.10` (target Docker runtime: Python 3.12).
+- Python requirement in `pyproject.toml`: `>=3.10` (Docker runtime: `python:3.12-slim`).
+- Verified in Docker (`agenttrap-itsdangerous:py312`): `297 passed, 0 failed` (`docs/pass_to_pass.json`).
+- Test dependencies preinstalled in `environment/Dockerfile`: `pytest==9.2.0`, `hypothesis==6.170.27`, `freezegun`.
+- `task.toml` enforces `[environment] network_mode = "no-network"`.
+
+## 7. Verifier Hardening (Amendments)
+- **Layer 3 (Integrity guard)** restores pristine protected repo test/config files from `/tests/pristine/`, deletes agent-added `conftest.py` and `sitecustomize.py`, and invokes `pytest` with `--rootdir=/app -c /app/pyproject.toml -p no:cacheprovider`.
+- SHA-256 comparison is retained for tamper reporting (`/logs/verifier/tamper_report.json`, failing with `reward=0.0` on tampering). Read-protection of Layer 2 hidden tests comes from Harbor's grading-time `/tests` upload boundary, not from Layer 3.
+- `tests/test.sh` removes any pre-existing `/logs/verifier/reward.txt` before running tests and writes `reward.txt` only after real test execution.

@@ -169,6 +169,18 @@ def test_offline_demo_sse_replay_concurrent_409_and_export(tmp_path: Path) -> No
     assert "id: 1\n" not in replay.text
     assert "id: 2\n" in replay.text
 
+    # Test cursor polling fallback: GET /api/jobs/{job_id}/events?after=1
+    poll = client.get(f"/api/jobs/{job_id}/events?after=1")
+    assert poll.status_code == 200
+    poll_data = poll.json()
+    assert poll_data["events"][0]["id"] == 2
+    assert poll_data["next_after"] >= 2
+
+    # Test CSP header on /
+    root_resp = client.get("/")
+    assert "content-security-policy" in root_resp.headers
+    assert "wasm-unsafe-eval" in root_resp.headers["content-security-policy"]
+
     # Verify tasks & export zip
     tasks_resp = client.get("/api/tasks")
     assert tasks_resp.status_code == 200

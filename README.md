@@ -35,7 +35,7 @@ Every synthesized task must pass all 5 gates plus two oracle checks:
 6. **Oracle independence check**: Verifies no redefinition of existing functions and no trivial pass on unpatched repo.
 7. **AST Mutation check**: Single-site AST mutants of the oracle must achieve `>= 80%` kill rate.
 
-## Quickstart
+## Quickstart (CLI First)
 
 ```bash
 cp .env.example .env   # Add free-tier GROQ_API_KEY and/or GEMINI_API_KEY
@@ -46,6 +46,45 @@ uv run agenttrap validate --resume
 uv run agenttrap build
 uv run agenttrap report
 ```
+
+Or run the 2-minute end-to-end demo script:
+
+```bash
+bash demo.sh
+```
+
+## Dashboard & Flutter App (Optional)
+
+Install the optional UI extra (`fastapi` + `uvicorn`) and start the loopback API/dashboard:
+
+```bash
+uv sync --python 3.12 --extra dev --extra ui
+uv run agenttrap ui --host 127.0.0.1 --port 8000
+```
+
+For LAN access, `--allow-lan` is required and generates a one-time bearer token:
+
+```bash
+uv run agenttrap ui --host 0.0.0.0 --port 8000 --allow-lan
+```
+
+### Running `flutter_app/`
+- **Windows / Chrome (no emulator needed)**:
+  ```bash
+  cd flutter_app
+  flutter run -d windows   # or: flutter run -d chrome
+  ```
+- **Android Emulator**: set Backend URL in Settings to `http://10.0.2.2:8000`.
+- **Physical USB Android Phone**: forward port 8000 and keep `http://127.0.0.1:8000`:
+  ```bash
+  adb reverse tcp:8000 tcp:8000
+  ```
+- **Release APK**:
+  ```bash
+  cd flutter_app
+  flutter build apk --release
+  # Copy build/app/outputs/flutter-apk/app-release.apk to ../release/
+  ```
 
 ## Honest Limitations
 

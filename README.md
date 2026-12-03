@@ -53,13 +53,13 @@ Or run the 2-minute end-to-end demo script:
 bash demo.sh
 ```
 
-## Dashboard & Flutter App (Optional)
+## Dashboard & Flutter Web PWA (Optional)
 
-Install the optional UI extra (`fastapi` + `uvicorn`) and start the loopback API/dashboard:
+Install the optional UI extra (`fastapi` + `uvicorn`) and start the loopback server (serves the bundled Flutter Web PWA from `src/agenttrap/web/` with no Flutter SDK required):
 
 ```bash
 uv sync --python 3.12 --extra dev --extra ui
-uv run agenttrap ui --host 127.0.0.1 --port 8000
+uv run agenttrap ui --host 127.0.0.1 --port 8000 --open
 ```
 
 For LAN access, `--allow-lan` is required and generates a one-time bearer token:
@@ -68,23 +68,23 @@ For LAN access, `--allow-lan` is required and generates a one-time bearer token:
 uv run agenttrap ui --host 0.0.0.0 --port 8000 --allow-lan
 ```
 
-### Running `flutter_app/`
-- **Windows / Chrome (no emulator needed)**:
-  ```bash
-  cd flutter_app
-  flutter run -d windows   # or: flutter run -d chrome
-  ```
-- **Android Emulator**: set Backend URL in Settings to `http://10.0.2.2:8000`.
-- **Physical USB Android Phone**: forward port 8000 and keep `http://127.0.0.1:8000`:
-  ```bash
-  adb reverse tcp:8000 tcp:8000
-  ```
-- **Release APK**:
-  ```bash
-  cd flutter_app
-  flutter build apk --release
-  # Copy build/app/outputs/flutter-apk/app-release.apk to ../release/
-  ```
+### Install on Android (PWA, no APK needed)
+1. Connect your Android phone over USB with USB debugging enabled and run:
+   ```bash
+   adb reverse tcp:8000 tcp:8000
+   ```
+2. On your phone, open Chrome and navigate to `http://localhost:8000`.
+3. Tap Chrome's menu (**⋮**) → **Add to Home screen** / **Install app**.
+
+### Rebuilding the Flutter Web Bundle
+```bash
+cd flutter_app
+flutter pub get
+flutter analyze
+flutter test
+flutter build web --release --no-web-resources-cdn
+# Copy flutter_app/build/web/* into ../src/agenttrap/web/
+```
 
 ## Honest Limitations
 

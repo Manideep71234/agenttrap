@@ -17,9 +17,16 @@ from agenttrap.verifier_builder import write_harbor_task
 logger = logging.getLogger("agenttrap.builder")
 
 
-def build_dataset(cfg: AgentTrapConfig, output_dir: Path | None = None) -> tuple[Path, int, bool]:
+def build_dataset(
+    cfg: AgentTrapConfig,
+    output_dir: Path | None = None,
+    *,
+    include_fixtures: bool = False,
+) -> tuple[Path, int, bool]:
     """Export all accepted tasks to `dataset/` and run `harbor check` if available."""
     out_dir = output_dir or Path(cfg.paths.dataset_dir)
+    if out_dir.exists():
+        shutil.rmtree(out_dir)
     out_dir.mkdir(parents=True, exist_ok=True)
     repo_dir = ensure_repo_checked_out(cfg)
     tasks_root = Path(cfg.paths.runs_dir) / "tasks"
@@ -27,6 +34,8 @@ def build_dataset(cfg: AgentTrapConfig, output_dir: Path | None = None) -> tuple
     exported = 0
     if tasks_root.exists():
         for task_dir in sorted(tasks_root.iterdir()):
+            if not include_fixtures and task_dir.name.startswith("fixture_"):
+                continue
             spec_file = task_dir / "task.json"
             val_file = task_dir / "validation.json"
             if not spec_file.exists() or not val_file.exists():
@@ -37,8 +46,6 @@ def build_dataset(cfg: AgentTrapConfig, output_dir: Path | None = None) -> tuple
             record = TaskRecord.model_validate_json(spec_file.read_text(encoding="utf-8"))
             diff = compute_difficulty(record, val)
             dest = out_dir / record.task_id
-            if dest.exists():
-                shutil.rmtree(dest)
             write_harbor_task(dest, cfg, record, repo_dir, difficulty=diff.label)
             exported += 1
 

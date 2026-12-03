@@ -187,7 +187,7 @@ def create_app(
 
             job.step = 2
             job.emit("step", {"step": 2, "label": "HARBOR EMIT", "message": "Building Harbor dataset/ via agenttrap.builder.build_dataset..."})
-            out_dir, exported, checked = build_dataset(cfg)
+            out_dir, exported, checked = build_dataset(cfg, include_fixtures=True)
             job.emit("log", {"message": f"Exported {exported} Harbor tasks -> {out_dir} (harbor_check={checked})"})
 
             job.step = 3

@@ -4,7 +4,12 @@ from __future__ import annotations
 
 import json
 import logging
+import os
 import re
+import shutil
+import subprocess
+import sys
+import tempfile
 from pathlib import Path
 
 from pydantic import ValidationError
@@ -25,11 +30,16 @@ CRITICAL RULES:
 1. The `instruction` MUST describe every edge case, boundary, error type, and invariant
    precisely enough that all `hidden_property_tests` are strictly derivable from the spec
    (zero hidden/undocumented requirements).
-2. `reference_solution` must be a valid Python function/method snippet that can be appended to
-   `target_file` (or imported cleanly) without breaking existing `pass_to_pass` tests.
+2. `reference_solution` must be a valid Python function/method snippet that will be
+   appended to the bottom of `target_file`. NEVER include `from __future__ import ...`
+   in `reference_solution`. Include any needed imports inside the function or at the top
+   of `reference_solution`, and only reference real attributes/methods visible in the
+   source excerpt. Do not break existing `pass_to_pass` tests.
 3. `public_tests` must be valid pytest tests using 2-4 concrete examples.
 4. `hidden_property_tests` must be valid pytest + Hypothesis (`@given(...)`, `@settings(...)`)
    property-based tests verifying the invariants described in `instruction`.
+   Use `st.binary(min_size=..., max_size=...)` (NOT `min_bytes`/`max_bytes`) and
+   `from hypothesis import assume` (NOT `st.assume`).
 5. Output ONLY a single JSON object matching this exact schema:
    {
      "instruction": str,
@@ -125,6 +135,51 @@ def _validate_synthesized_spec(
     return spec
 
 
+def _preflight_oracle(spec: SynthesizedTaskSpec, repo_dir: Path) -> str | None:
+    """Run public + hidden tests against reference_solution in a temp copy; return error or None."""
+    if not repo_dir.exists() or not (repo_dir / spec.target_file).exists():
+        return None
+    with tempfile.TemporaryDirectory() as tmpdir:
+        app_dir = Path(tmpdir) / "app"
+        shutil.copytree(
+            repo_dir,
+            app_dir,
+            ignore=shutil.ignore_patterns(".venv", ".git", "__pycache__", ".pytest_cache"),
+        )
+        target = app_dir / spec.target_file
+        clean_ref = "\n".join(
+            ln
+            for ln in spec.reference_solution.splitlines()
+            if not ln.strip().startswith("from __future__ import")
+        )
+        with target.open("a", encoding="utf-8") as fh:
+            fh.write("\n\n" + clean_ref + "\n")
+
+        pub_file = Path(tmpdir) / "test_public.py"
+        hid_file = Path(tmpdir) / "test_hidden.py"
+        pub_file.write_text(spec.public_tests, encoding="utf-8")
+        hid_file.write_text(
+            "from hypothesis import settings\n"
+            "settings.register_profile('preflight', max_examples=25, deadline=500)\n"
+            "settings.load_profile('preflight')\n\n" + spec.hidden_property_tests,
+            encoding="utf-8",
+        )
+        env = os.environ.copy()
+        env["PYTHONPATH"] = str(app_dir / "src")
+        res = subprocess.run(
+            [sys.executable, "-m", "pytest", "-q", "--tb=short", str(pub_file), str(hid_file)],
+            cwd=app_dir,
+            env=env,
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        if res.returncode != 0:
+            out = (res.stdout + "\n" + res.stderr).strip()
+            return f"Oracle preflight pytest failed:\n{out[-1500:]}"
+    return None
+
+
 def synthesize_single_task(
     router: ProviderRouter,
     cfg: AgentTrapConfig,
@@ -133,6 +188,8 @@ def synthesize_single_task(
     source_excerpt: str,
     task_id: str,
     task_index: int,
+    *,
+    repo_dir: Path | None = None,
 ) -> TaskRecord:
     """Synthesize and auto-repair a single task up to cfg.llm.max_retries times."""
     prompt = _build_synthesis_prompt(seam, trap_category, source_excerpt, task_index)
@@ -149,6 +206,16 @@ def synthesize_single_task(
         raw, provider_used = router.complete(SYSTEM_PROMPT, current_prompt)
         try:
             spec = _validate_synthesized_spec(raw, cfg, trap_category)
+            # Strip any accidental `from __future__ import ...` before appending to target_file
+            spec.reference_solution = "\n".join(
+                ln
+                for ln in spec.reference_solution.splitlines()
+                if not ln.strip().startswith("from __future__ import")
+            )
+            if repo_dir is not None:
+                err = _preflight_oracle(spec, repo_dir)
+                if err is not None:
+                    raise ValueError(err)
             return TaskRecord(
                 task_id=task_id,
                 seam_file=seam.file_path,
@@ -205,16 +272,20 @@ def synthesize_tasks(
         src_file = repo_dir / seam.file_path
         excerpt = src_file.read_text(encoding="utf-8") if src_file.exists() else ""
 
-        record = synthesize_single_task(
-            router=router,
-            cfg=cfg,
-            seam=seam,
-            trap_category=category,
-            source_excerpt=excerpt,
-            task_id=task_id,
-            task_index=idx + 1,
-        )
-        spec_path.write_text(record.model_dump_json(indent=2), encoding="utf-8")
-        records.append(record)
+        try:
+            record = synthesize_single_task(
+                router=router,
+                cfg=cfg,
+                seam=seam,
+                trap_category=category,
+                source_excerpt=excerpt,
+                task_id=task_id,
+                task_index=idx + 1,
+                repo_dir=repo_dir,
+            )
+            spec_path.write_text(record.model_dump_json(indent=2), encoding="utf-8")
+            records.append(record)
+        except RuntimeError as exc:
+            logger.error("Skipping %s after synthesis failure: %s", task_id, exc)
 
     return records

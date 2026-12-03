@@ -1,6 +1,6 @@
 # AgentTrap
 
-**AgentTrap** is a zero-budget, local-first **validated task factory** that generates Harbor-compliant benchmark tasks engineered to resist reward hacking in AI coding agents.
+**AgentTrap** is a zero-budget, local-first **validated task factory** that generates benchmark tasks (validated against Harbor 0.27.0 task schema; full `harbor check` needs a paid LLM key) engineered to resist reward hacking in AI coding agents.
 
 > Positioning: AgentTrap is not a novel benchmark suite—it is a **validated task factory** that pairs AST seam analysis, free-tier LLM synthesis, a three-layer Harbor verifier, and a 5-gate validation harness so only empirically verified, shortcut-resistant tasks reach `dataset/`.
 
@@ -88,11 +88,12 @@ flutter build web --release --no-web-resources-cdn
 
 ## Results (`pallets/itsdangerous` @ `672971d66a2e`)
 
-- **Validated Harbor Tasks in `dataset/`**: **12 accepted, 0 rejected** (`task_001`–`task_011`, `task_015`; `demo_fixtures/` excluded)
+- **Validated Tasks in `dataset/`**: **12 accepted, 0 rejected** (`task_001`–`task_011`, `task_015`; `demo_fixtures/` excluded; `task_012`–`task_014` failed synthesis repair after 3 attempts and were skipped, keeping original IDs to preserve `runs/` references)
 - **Average AST Mutation Kill Rate**: **99.0%** (`88%` on `task_001`, `100%` on the other 11)
 - **Flakiness (Oracle 5x / Nop 3x)**: **12/12 stable**
 - **Trap Categories**: Boundary/Overflow (`3`), State-Mutation/Idempotency (`3`), Round-Trip/Invariant (`4`), Backward-Compatibility (`2`)
-- **Rejection Proof**: 3 intentionally weak tasks (`weak_hardcodable`, `weak_properties`, `weak_flaky_oracle`) were all rejected in Docker — see [rejection_proof.md](docs/rejection_proof.md).
+- **Rejection Proof**: 3 hand-crafted adversarial examples (`weak_hardcodable`, `weak_properties`, `weak_flaky_oracle`) were all rejected in Docker — see [rejection_proof.md](docs/rejection_proof.md).
+- **CLI vs GUI Parity (3-task run, cached LLM outputs)**: Both CLI-only and GUI-driven runs used `runs/llm_cache/`, skipped `task_002` after synthesis failure, and produced identical `dataset/` (`32` files, identical SHA-256) and `report.json` (`2/2` accepted).
 
 | Task ID | Function | Category | Difficulty | Mutation Kill | Flakiness OK |
 |---|---|---|---|---|---|

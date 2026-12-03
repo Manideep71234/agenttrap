@@ -1,6 +1,6 @@
-# Rejection Proof: 3 Intentionally Weak Tasks
+# Rejection Proof: 3 Hand-Crafted Adversarial Examples
 
-All 3 tasks were executed through `validate_task` in Docker (`agenttrap-itsdangerous:py312`).
+All 3 hand-crafted adversarial examples were executed through `validate_task` in Docker (`agenttrap-itsdangerous:py312`).
 
 | Task ID | Weakness | Accepted | Rejection Reasons |
 |---|---|---|---|

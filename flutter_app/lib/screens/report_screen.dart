@@ -60,12 +60,32 @@ class _ReportScreenState extends ConsumerState<ReportScreen> {
                     const Text('No report loaded yet.')
                   else ...[
                     Text('Repository: ${report.repo} @ ${report.baseCommit}'),
+                    const SizedBox(height: 4),
                     Text(
-                      'Total: ${report.totalTasks} | Accepted: ${report.accepted} | Rejected: ${report.rejected}',
+                      'Funnel: ${report.candidatesAttempted} attempted → '
+                      '${report.survivedSynthesis} survived synthesis → '
+                      '${report.passedFiveGates} passed 5 gates → '
+                      '${report.exportedCount} exported',
+                      style: const TextStyle(fontWeight: FontWeight.w600),
+                    ),
+                    Text(
+                      'Synthesis failed: ${report.synthesisFailed} · '
+                      'Gate rejected: ${report.rejected}',
                     ),
                     Text(
                       'Avg Mutation Kill Rate: ${(report.avgMutationKillRate * 100).toStringAsFixed(1)}%',
                     ),
+                    if (report.synthesisFailures.isNotEmpty) ...[
+                      const SizedBox(height: 10),
+                      const Text('Synthesis Failures:', style: TextStyle(fontWeight: FontWeight.w600)),
+                      ...report.synthesisFailures.map(
+                        (sf) => Text(
+                          '• ${sf.taskId} (${sf.trapCategory}, ${sf.repairAttempts} retries): ${sf.finalError}',
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
+                    ],
                     const SizedBox(height: 12),
                     const Text('Trap Categories:', style: TextStyle(fontWeight: FontWeight.w600)),
                     ...report.categoryDistribution.entries

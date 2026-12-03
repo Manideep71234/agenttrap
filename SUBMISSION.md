@@ -23,7 +23,7 @@ flowchart LR
 
 ## Results (`pallets/itsdangerous` @ `672971d66a2e`)
 
-- **Accepted**: `12 / 12` validated tasks in `dataset/` (`task_012`–`task_014` skipped during synthesis after 3 repair attempts; `demo_fixtures/` excluded).
+- **Pipeline Funnel**: **15 attempted → 12 survived synthesis (`3` failed synthesis: `task_012`–`task_014`) → 12 passed all 5 gates (`0` gate-rejected) → 12 exported** to `dataset/` (`demo_fixtures/` excluded). The local Oracle preflight catches broken reference solutions before the 5 gates.
 - **Avg AST Mutation Kill Rate**: `99.0%` | **Flakiness (Oracle 5x / Nop 3x)**: `12/12` stable.
 - **3 Hand-Crafted Adversarial Rejections** ([docs/rejection_proof.md](docs/rejection_proof.md)): `weak_hardcodable` (Gate 3), `weak_properties` (Mutation 14.29% < 80%), `weak_flaky_oracle` (Gate 5).
 

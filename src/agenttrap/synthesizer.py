@@ -272,6 +272,7 @@ def synthesize_tasks(
         src_file = repo_dir / seam.file_path
         excerpt = src_file.read_text(encoding="utf-8") if src_file.exists() else ""
 
+        fail_path = task_dir / "synthesis_failure.json"
         try:
             record = synthesize_single_task(
                 router=router,
@@ -283,9 +284,17 @@ def synthesize_tasks(
                 task_index=idx + 1,
                 repo_dir=repo_dir,
             )
+            fail_path.unlink(missing_ok=True)
             spec_path.write_text(record.model_dump_json(indent=2), encoding="utf-8")
             records.append(record)
         except RuntimeError as exc:
             logger.error("Skipping %s after synthesis failure: %s", task_id, exc)
+            fail_payload = {
+                "task_id": task_id,
+                "trap_category": category.value,
+                "repair_attempts": max(1, cfg.llm.max_retries),
+                "final_error": str(exc),
+            }
+            fail_path.write_text(json.dumps(fail_payload, indent=2), encoding="utf-8")
 
     return records

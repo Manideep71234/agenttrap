@@ -70,12 +70,18 @@ class MockAgentTrapApi implements AgentTrapApi {
     return ReportData(
       repo: 'itsdangerous',
       baseCommit: '672971d66a2e',
+      candidatesAttempted: 1,
+      survivedSynthesis: 1,
+      passedFiveGates: 1,
+      exportedCount: 1,
       totalTasks: 1,
       accepted: 1,
       rejected: 0,
+      synthesisFailed: 0,
       avgMutationKillRate: 1.0,
       categoryDistribution: const {'Boundary/Overflow': 1},
       rejectionReasons: const {},
+      synthesisFailures: const [],
       tasks: [
         TaskSummary(
           taskId: 'fixture_001',

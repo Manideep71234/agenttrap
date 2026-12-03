@@ -88,7 +88,7 @@ flutter build web --release --no-web-resources-cdn
 
 ## Results (`pallets/itsdangerous` @ `672971d66a2e`)
 
-- **Validated Tasks in `dataset/`**: **12 accepted, 0 rejected** (`task_001`–`task_011`, `task_015`; `demo_fixtures/` excluded; `task_012`–`task_014` failed synthesis repair after 3 attempts and were skipped, keeping original IDs to preserve `runs/` references)
+- **Pipeline Funnel (`dataset/`)**: **15 attempted → 12 survived synthesis (`3` failed synthesis: `task_012`–`task_014`) → 12 passed all 5 gates (`0` gate-rejected) → 12 exported** (`task_001`–`task_011`, `task_015`; `demo_fixtures/` excluded). The local Oracle preflight catches broken LLM-generated reference solutions/tests during synthesis before they reach the 5 gates.
 - **Average AST Mutation Kill Rate**: **99.0%** (`88%` on `task_001`, `100%` on the other 11)
 - **Flakiness (Oracle 5x / Nop 3x)**: **12/12 stable**
 - **Trap Categories**: Boundary/Overflow (`3`), State-Mutation/Idempotency (`3`), Round-Trip/Invariant (`4`), Backward-Compatibility (`2`)

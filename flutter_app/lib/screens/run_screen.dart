@@ -344,7 +344,11 @@ class _RunScreenState extends ConsumerState<RunScreen> {
                     ('G3 Shortcut Kill', g3Rate, Icons.security),
                     ('G4 Diversity', g4Rate, Icons.diversity_3),
                     ('G5 Flakiness OK', g5Rate, Icons.repeat),
-                    ('Rejected', '${report?.rejected ?? 0}', Icons.warning_amber_rounded),
+                    (
+                      'Synthesis failed: ${report?.synthesisFailed ?? 0} · Gate rejected: ${report?.rejected ?? 0}',
+                      '${(report?.synthesisFailed ?? 0) + (report?.rejected ?? 0)}',
+                      Icons.warning_amber_rounded,
+                    ),
                   ];
                   final (label, val, icon) = items[idx];
                   return _kpiCard(context, label, val, icon);

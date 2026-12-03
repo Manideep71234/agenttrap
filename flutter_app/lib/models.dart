@@ -109,46 +109,96 @@ class TaskSummary {
   }
 }
 
+class SynthesisFailure {
+  const SynthesisFailure({
+    required this.taskId,
+    required this.trapCategory,
+    required this.repairAttempts,
+    required this.finalError,
+  });
+
+  final String taskId;
+  final String trapCategory;
+  final int repairAttempts;
+  final String finalError;
+
+  factory SynthesisFailure.fromJson(Map<String, dynamic> json) {
+    return SynthesisFailure(
+      taskId: (json['task_id'] as String?) ?? '',
+      trapCategory: (json['trap_category'] as String?) ?? '',
+      repairAttempts: (json['repair_attempts'] as int?) ?? 0,
+      finalError: (json['final_error'] as String?) ?? '',
+    );
+  }
+}
+
 class ReportData {
   const ReportData({
     required this.repo,
     required this.baseCommit,
+    required this.candidatesAttempted,
+    required this.survivedSynthesis,
+    required this.passedFiveGates,
+    required this.exportedCount,
     required this.totalTasks,
     required this.accepted,
     required this.rejected,
+    required this.synthesisFailed,
     required this.avgMutationKillRate,
     required this.categoryDistribution,
     required this.rejectionReasons,
+    required this.synthesisFailures,
     required this.tasks,
   });
 
   final String repo;
   final String baseCommit;
+  final int candidatesAttempted;
+  final int survivedSynthesis;
+  final int passedFiveGates;
+  final int exportedCount;
   final int totalTasks;
   final int accepted;
   final int rejected;
+  final int synthesisFailed;
   final double avgMutationKillRate;
   final Map<String, int> categoryDistribution;
   final Map<String, int> rejectionReasons;
+  final List<SynthesisFailure> synthesisFailures;
   final List<TaskSummary> tasks;
 
   factory ReportData.fromJson(Map<String, dynamic> json) {
     final summary = (json['summary'] as Map<String, dynamic>?) ?? {};
+    final funnel = (json['funnel'] as Map<String, dynamic>?) ?? {};
     final rawCats =
         (summary['trap_category_distribution'] as Map<String, dynamic>?) ?? {};
     final rawRej = (summary['rejection_reasons'] as Map<String, dynamic>?) ?? {};
+    final rawSynthFail = (json['synthesis_failures'] as List<dynamic>?) ?? [];
     final rawTasks = (json['tasks'] as List<dynamic>?) ?? [];
+    final total = (summary['total_tasks'] as int?) ?? 0;
+    final acc = (summary['accepted'] as int?) ?? 0;
+    final synthFailCount =
+        (summary['synthesis_failed'] as int?) ?? rawSynthFail.length;
     return ReportData(
       repo: (json['repo'] as String?) ?? '',
       baseCommit: (json['base_commit'] as String?) ?? '',
-      totalTasks: (summary['total_tasks'] as int?) ?? 0,
-      accepted: (summary['accepted'] as int?) ?? 0,
+      candidatesAttempted:
+          (funnel['candidates_attempted'] as int?) ?? (total + synthFailCount),
+      survivedSynthesis: (funnel['survived_synthesis'] as int?) ?? total,
+      passedFiveGates: (funnel['passed_5_gates'] as int?) ?? acc,
+      exportedCount: (funnel['exported'] as int?) ?? acc,
+      totalTasks: total,
+      accepted: acc,
       rejected: (summary['rejected'] as int?) ?? 0,
+      synthesisFailed: synthFailCount,
       avgMutationKillRate:
           ((summary['avg_mutation_kill_rate'] as num?) ?? 0).toDouble(),
       categoryDistribution:
           rawCats.map((k, v) => MapEntry(k, (v as num).toInt())),
       rejectionReasons: rawRej.map((k, v) => MapEntry(k, (v as num).toInt())),
+      synthesisFailures: rawSynthFail
+          .map((e) => SynthesisFailure.fromJson(e as Map<String, dynamic>))
+          .toList(),
       tasks: rawTasks
           .map((e) => TaskSummary.fromJson(e as Map<String, dynamic>))
           .toList(),

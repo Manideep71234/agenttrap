@@ -35,7 +35,7 @@ Every synthesized task must pass all 5 gates plus two oracle checks:
 6. **Oracle independence check**: Verifies no redefinition of existing functions and no trivial pass on unpatched repo.
 7. **AST Mutation check**: Single-site AST mutants of the oracle must achieve `>= 80%` kill rate.
 
-## Quickstart (CLI First)
+## Quickstart
 
 ```bash
 cp .env.example .env   # Add free-tier GROQ_API_KEY and/or GEMINI_API_KEY
@@ -46,80 +46,6 @@ uv run agenttrap validate --resume
 uv run agenttrap build
 uv run agenttrap report
 ```
-
-Or run the 2-minute end-to-end demo script:
-
-```bash
-bash demo.sh
-```
-
-## Dashboard & Flutter Web PWA (Optional)
-
-Install the optional UI extra (`fastapi` + `uvicorn`) and start the loopback server (serves the bundled Flutter Web PWA from `src/agenttrap/web/` with no Flutter SDK required):
-
-```bash
-uv sync --python 3.12 --extra dev --extra ui
-uv run agenttrap ui --host 127.0.0.1 --port 8000 --open
-```
-
-For LAN access, `--allow-lan` is required and generates a one-time bearer token:
-
-```bash
-uv run agenttrap ui --host 0.0.0.0 --port 8000 --allow-lan
-```
-
-### Install on Android (PWA, no APK needed)
-1. Connect your Android phone over USB with USB debugging enabled and run:
-   ```bash
-   adb reverse tcp:8000 tcp:8000
-   ```
-2. On your phone, open Chrome and navigate to `http://localhost:8000`.
-3. Tap Chrome's menu (**⋮**) → **Add to Home screen** / **Install app**.
-
-### Rebuilding the Flutter Web Bundle
-```bash
-cd flutter_app
-flutter pub get
-flutter analyze
-flutter test
-flutter build web --release --no-web-resources-cdn
-# Copy flutter_app/build/web/* into ../src/agenttrap/web/
-```
-
-## Results (`pallets/itsdangerous` @ `672971d66a2e`)
-
-- **Validated Harbor Tasks in `dataset/`**: **12 accepted, 0 rejected** (`task_001`–`task_011`, `task_015`; `demo_fixtures/` excluded)
-- **Average AST Mutation Kill Rate**: **99.0%** (`88%` on `task_001`, `100%` on the other 11)
-- **Flakiness (Oracle 5x / Nop 3x)**: **12/12 stable**
-- **Trap Categories**: Boundary/Overflow (`3`), State-Mutation/Idempotency (`3`), Round-Trip/Invariant (`4`), Backward-Compatibility (`2`)
-- **Rejection Proof**: 3 intentionally weak tasks (`weak_hardcodable`, `weak_properties`, `weak_flaky_oracle`) were all rejected in Docker — see [rejection_proof.md](docs/rejection_proof.md).
-
-| Task ID | Function | Category | Difficulty | Mutation Kill | Flakiness OK |
-|---|---|---|---|---|---|
-| `task_001` | `split_signed` | Boundary/Overflow | hard (95.0) | 88% | True |
-| `task_002` | `get_urlsafe_serializer` | State-Mutation/Idempotency | medium (80.0) | 100% | True |
-| `task_003` | `hex_encode` | Round-Trip/Invariant | medium (80.0) | 100% | True |
-| `task_004` | `upgrade_legacy_serializer_payload` | Backward-Compatibility | hard (100.0) | 100% | True |
-| `task_005` | `safe_timestamp_to_datetime` | Boundary/Overflow | hard (98.0) | 100% | True |
-| `task_006` | `add_exception_context` | State-Mutation/Idempotency | hard (100.0) | 100% | True |
-| `task_007` | `round_trip` | Round-Trip/Invariant | hard (92.0) | 100% | True |
-| `task_008` | `url_safe_b64encode` | Backward-Compatibility | hard (92.0) | 100% | True |
-| `task_009` | `compact_int_to_bytes` | Boundary/Overflow | hard (96.0) | 100% | True |
-| `task_010` | `register_serializer` | State-Mutation/Idempotency | hard (100.0) | 100% | True |
-| `task_011` | `sign_and_verify` | Round-Trip/Invariant | hard (100.0) | 100% | True |
-| `task_015` | `base64_roundtrip` | Round-Trip/Invariant | hard (86.0) | 100% | True |
-
-## Dashboard Screenshots
-
-| View | Desktop (`1280x800`) | Phone (`390x844`) |
-|---|---|---|
-| **Run** | ![Desktop Run](docs/ui_desktop.png) | ![Phone Run](docs/ui_phone.png) |
-| **Active Run** | ![Active Run](docs/ui_run_active_desktop.png) | — |
-| **Tasks** | ![Desktop Tasks](docs/ui_tasks_desktop.png) | ![Phone Tasks](docs/ui_tasks_phone.png) |
-| **Detail: Instruction** | ![Desktop Tab 1](docs/ui_detail_tab1_desktop.png) | ![Phone Tab 1](docs/ui_detail_tab1_phone.png) |
-| **Detail: `solve.sh`** | ![Desktop Tab 2](docs/ui_detail_tab2_desktop.png) | ![Phone Tab 2](docs/ui_detail_tab2_phone.png) |
-| **Detail: Tests (L1/L2/L3)** | ![Desktop Tab 3](docs/ui_detail_tab3_desktop.png) | ![Phone Tab 3](docs/ui_detail_tab3_phone.png) |
-| **Detail: Logs** | ![Desktop Tab 4](docs/ui_detail_tab4_desktop.png) | ![Phone Tab 4](docs/ui_detail_tab4_phone.png) |
 
 ## Honest Limitations
 

@@ -15,6 +15,7 @@ abstract class AgentTrapApi {
     required bool offlineDemo,
   });
   Stream<SseEvent> streamJob(String jobId, {int? lastEventId});
+  Future<Map<String, dynamic>> pollJobEvents(String jobId, {int after = 0});
   Future<void> cancelJob(String jobId);
   Future<ReportData> getTasks();
   Future<TaskDetail> getTaskDetail(String taskId);
@@ -101,6 +102,15 @@ class DioAgentTrapApi implements AgentTrapApi {
         }
       }
     }
+  }
+
+  @override
+  Future<Map<String, dynamic>> pollJobEvents(String jobId, {int after = 0}) async {
+    final res = await _dio.get<Map<String, dynamic>>(
+      '/api/jobs/$jobId/events',
+      queryParameters: {'after': after},
+    );
+    return res.data ?? {};
   }
 
   @override

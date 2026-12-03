@@ -2,7 +2,6 @@ import 'dart:convert';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:share_plus/share_plus.dart';
 
 import '../providers.dart';
 
@@ -16,22 +15,10 @@ class ReportScreen extends ConsumerStatefulWidget {
 class _ReportScreenState extends ConsumerState<ReportScreen> {
   bool _exporting = false;
 
-  Future<void> _exportAndShare() async {
+  Future<void> _exportZip() async {
     setState(() => _exporting = true);
     try {
       final bytes = await ref.read(apiClientProvider).exportZip();
-      await SharePlus.instance.share(
-        ShareParams(
-          files: [
-            XFile.fromData(
-              bytes,
-              mimeType: 'application/zip',
-              name: 'agenttrap-reports.zip',
-            ),
-          ],
-          text: 'AgentTrap validation reports (report.md, report.json, report.html)',
-        ),
-      );
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(content: Text('Exported ${bytes.length} bytes (agenttrap-reports.zip)')),
@@ -73,7 +60,9 @@ class _ReportScreenState extends ConsumerState<ReportScreen> {
                     const Text('No report loaded yet.')
                   else ...[
                     Text('Repository: ${report.repo} @ ${report.baseCommit}'),
-                    Text('Total: ${report.totalTasks} | Accepted: ${report.accepted} | Rejected: ${report.rejected}'),
+                    Text(
+                      'Total: ${report.totalTasks} | Accepted: ${report.accepted} | Rejected: ${report.rejected}',
+                    ),
                     Text(
                       'Avg Mutation Kill Rate: ${(report.avgMutationKillRate * 100).toStringAsFixed(1)}%',
                     ),
@@ -90,9 +79,9 @@ class _ReportScreenState extends ConsumerState<ReportScreen> {
                   ],
                   const SizedBox(height: 14),
                   FilledButton.icon(
-                    onPressed: _exporting ? null : _exportAndShare,
-                    icon: const Icon(Icons.share),
-                    label: Text(_exporting ? 'Exporting...' : 'Export & Share ZIP'),
+                    onPressed: _exporting ? null : _exportZip,
+                    icon: const Icon(Icons.download),
+                    label: Text(_exporting ? 'Exporting...' : 'Export ZIP'),
                   ),
                 ],
               ),

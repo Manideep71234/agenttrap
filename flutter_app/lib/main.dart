@@ -22,13 +22,32 @@ final _router = GoRouter(
         child: child,
       ),
       routes: [
-        GoRoute(path: '/run', builder: (_, _) => const RunScreen()),
-        GoRoute(path: '/tasks', builder: (_, _) => const TasksScreen()),
-        GoRoute(path: '/report', builder: (_, _) => const ReportScreen()),
+        GoRoute(
+          path: '/run',
+          pageBuilder: (c, s) => _fadePage(s, const RunScreen()),
+        ),
+        GoRoute(
+          path: '/tasks',
+          pageBuilder: (c, s) => _fadePage(s, const TasksScreen()),
+        ),
+        GoRoute(
+          path: '/report',
+          pageBuilder: (c, s) => _fadePage(s, const ReportScreen()),
+        ),
       ],
     ),
   ],
 );
+
+CustomTransitionPage<void> _fadePage(GoRouterState state, Widget child) {
+  return CustomTransitionPage<void>(
+    key: state.pageKey,
+    child: child,
+    transitionDuration: const Duration(milliseconds: 180),
+    transitionsBuilder: (_, animation, _, child) =>
+        FadeTransition(opacity: animation, child: child),
+  );
+}
 
 class AgentTrapApp extends StatelessWidget {
   const AgentTrapApp({super.key});
@@ -56,6 +75,12 @@ class _AppShell extends ConsumerWidget {
     return 0;
   }
 
+  void _navigate(BuildContext context, int idx) {
+    if (idx == 0) context.go('/run');
+    if (idx == 1) context.go('/tasks');
+    if (idx == 2) context.go('/report');
+  }
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final st = ref.watch(factoryProvider);
@@ -80,57 +105,114 @@ class _AppShell extends ConsumerWidget {
           context.go('/run');
         }
       },
-      child: Scaffold(
-        body: NestedScrollView(
-          headerSliverBuilder: (_, _) => [
-            SliverAppBar(
-              title: const Text('AgentTrap Factory'),
-              floating: true,
-              actions: [
-                IconButton(
-                  tooltip: 'Settings',
-                  icon: const Icon(Icons.settings_outlined),
-                  onPressed: () {
-                    showModalBottomSheet<void>(
-                      context: context,
-                      isScrollControlled: true,
-                      builder: (_) => const SettingsSheet(),
-                    );
-                  },
-                ),
-              ],
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final isWide = constraints.maxWidth >= 720;
+          final content = Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 720),
+              child: Column(
+                children: [
+                  if (bannerMsgs.isNotEmpty)
+                    MaterialBanner(
+                      content: Text(bannerMsgs.join(' | ')),
+                      backgroundColor: Colors.red.shade50,
+                      actions: [
+                        TextButton(
+                          onPressed: () => ref.read(factoryProvider.notifier).refreshAll(),
+                          child: const Text('Retry'),
+                        ),
+                      ],
+                    ),
+                  Expanded(child: child),
+                ],
+              ),
             ),
-          ],
-          body: Column(
-            children: [
-              if (bannerMsgs.isNotEmpty)
-                MaterialBanner(
-                  content: Text(bannerMsgs.join(' | ')),
-                  backgroundColor: Colors.red.shade50,
+          );
+
+          return Scaffold(
+            body: NestedScrollView(
+              headerSliverBuilder: (_, _) => [
+                SliverAppBar(
+                  title: const Hero(
+                    tag: 'brand-title',
+                    child: Material(
+                      color: Colors.transparent,
+                      child: Text(
+                        'AgentTrap Factory',
+                        style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
+                      ),
+                    ),
+                  ),
+                  floating: true,
                   actions: [
-                    TextButton(
-                      onPressed: () => ref.read(factoryProvider.notifier).refreshAll(),
-                      child: const Text('Retry'),
+                    Padding(
+                      padding: const EdgeInsets.only(right: 4),
+                      child: Chip(
+                        label: Text(st.offlineMode ? 'OFFLINE DEMO' : (st.health?.mode ?? 'LIVE')),
+                      ),
+                    ),
+                    IconButton(
+                      tooltip: 'Settings',
+                      icon: const Icon(Icons.settings_outlined),
+                      onPressed: () {
+                        showModalBottomSheet<void>(
+                          context: context,
+                          isScrollControlled: true,
+                          builder: (_) => const SettingsSheet(),
+                        );
+                      },
                     ),
                   ],
                 ),
-              Expanded(child: child),
-            ],
-          ),
-        ),
-        bottomNavigationBar: NavigationBar(
-          selectedIndex: _selectedIndex,
-          onDestinationSelected: (idx) {
-            if (idx == 0) context.go('/run');
-            if (idx == 1) context.go('/tasks');
-            if (idx == 2) context.go('/report');
-          },
-          destinations: const [
-            NavigationDestination(icon: Icon(Icons.play_circle_outline), label: 'Run'),
-            NavigationDestination(icon: Icon(Icons.list_alt), label: 'Tasks'),
-            NavigationDestination(icon: Icon(Icons.assessment_outlined), label: 'Report'),
-          ],
-        ),
+              ],
+              body: isWide
+                  ? Row(
+                      children: [
+                        NavigationRail(
+                          selectedIndex: _selectedIndex,
+                          onDestinationSelected: (i) => _navigate(context, i),
+                          labelType: NavigationRailLabelType.all,
+                          destinations: const [
+                            NavigationRailDestination(
+                              icon: Icon(Icons.play_circle_outline),
+                              label: Text('Run'),
+                            ),
+                            NavigationRailDestination(
+                              icon: Icon(Icons.list_alt),
+                              label: Text('Tasks'),
+                            ),
+                            NavigationRailDestination(
+                              icon: Icon(Icons.assessment_outlined),
+                              label: Text('Report'),
+                            ),
+                          ],
+                        ),
+                        const VerticalDivider(width: 1),
+                        Expanded(child: content),
+                      ],
+                    )
+                  : content,
+            ),
+            bottomNavigationBar: isWide
+                ? null
+                : NavigationBar(
+                    selectedIndex: _selectedIndex,
+                    onDestinationSelected: (i) => _navigate(context, i),
+                    destinations: const [
+                      NavigationDestination(
+                        icon: Icon(Icons.play_circle_outline),
+                        label: 'Run',
+                      ),
+                      NavigationDestination(icon: Icon(Icons.list_alt), label: 'Tasks'),
+                      NavigationDestination(
+                        icon: Icon(Icons.assessment_outlined),
+                        label: 'Report',
+                      ),
+                    ],
+                  ),
+          );
+        },
       ),
     );
   }

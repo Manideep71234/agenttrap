@@ -36,7 +36,7 @@ class _SettingsSheetState extends ConsumerState<SettingsSheet> {
       _testing = true;
       _testResult = null;
     });
-    await ref.read(settingsProvider.notifier).update(_urlCtrl.text, _tokenCtrl.text);
+    ref.read(settingsProvider.notifier).update(_urlCtrl.text, _tokenCtrl.text);
     try {
       final h = await ref.read(apiClientProvider).getHealth();
       await ref.read(factoryProvider.notifier).refreshAll();

@@ -1,16 +1,21 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 
 import 'api_client.dart';
 import 'models.dart';
 
+String defaultBackendUrl() {
+  if (kIsWeb && (Uri.base.scheme == 'http' || Uri.base.scheme == 'https')) {
+    return Uri.base.origin;
+  }
+  return 'http://127.0.0.1:8000';
+}
+
 class ConnectionSettings {
-  const ConnectionSettings({
-    this.baseUrl = 'http://127.0.0.1:8000',
-    this.token = '',
-  });
+  ConnectionSettings({String? baseUrl, this.token = ''})
+      : baseUrl = baseUrl ?? defaultBackendUrl();
 
   final String baseUrl;
   final String token;
@@ -24,35 +29,11 @@ class ConnectionSettings {
 }
 
 class SettingsNotifier extends Notifier<ConnectionSettings> {
-  static const _urlKey = 'agenttrap_backend_url';
-  static const _tokenKey = 'agenttrap_bearer_token';
-  final _storage = const FlutterSecureStorage();
-
   @override
-  ConnectionSettings build() {
-    _load();
-    return const ConnectionSettings();
-  }
+  ConnectionSettings build() => ConnectionSettings();
 
-  Future<void> _load() async {
-    try {
-      final url = await _storage.read(key: _urlKey);
-      final tok = await _storage.read(key: _tokenKey);
-      state = state.copyWith(
-        baseUrl: (url != null && url.isNotEmpty) ? url : state.baseUrl,
-        token: tok ?? state.token,
-      );
-    } catch (_) {
-      // Ignore secure storage unavailability in headless widget tests.
-    }
-  }
-
-  Future<void> update(String baseUrl, String token) async {
+  void update(String baseUrl, String token) {
     state = ConnectionSettings(baseUrl: baseUrl.trim(), token: token.trim());
-    try {
-      await _storage.write(key: _urlKey, value: state.baseUrl);
-      await _storage.write(key: _tokenKey, value: state.token);
-    } catch (_) {}
   }
 }
 
@@ -124,10 +105,15 @@ class FactoryState {
 
 class FactoryNotifier extends Notifier<FactoryState> {
   StreamSubscription<SseEvent>? _sub;
+  Timer? _pollTimer;
+  int _lastEventId = 0;
 
   @override
   FactoryState build() {
-    ref.onDispose(() => _sub?.cancel());
+    ref.onDispose(() {
+      _sub?.cancel();
+      _pollTimer?.cancel();
+    });
     Future.microtask(refreshAll);
     return const FactoryState();
   }
@@ -160,12 +146,80 @@ class FactoryNotifier extends Notifier<FactoryState> {
     state = state.copyWith(statusFilter: st);
   }
 
+  void _handleEvent(SseEvent ev) {
+    if (ev.id > _lastEventId) {
+      _lastEventId = ev.id;
+    }
+    if (ev.event == 'step') {
+      final step = (ev.data['step'] as int?) ?? 0;
+      final label = ev.data['label'] ?? '';
+      final msg = ev.data['message'] ?? '';
+      state = state.copyWith(
+        activeStep: step,
+        logs: [...state.logs, '[$label] $msg'],
+      );
+    } else if (ev.event == 'log') {
+      state = state.copyWith(
+        logs: [...state.logs, '${ev.data['message'] ?? ''}'],
+      );
+    } else if (ev.event == 'error') {
+      state = state.copyWith(
+        logs: [...state.logs, 'ERROR: ${ev.data['message'] ?? ''}'],
+      );
+    } else if (ev.event == 'done') {
+      final st = (ev.data['status'] as String?) ?? 'VERIFIED';
+      _pollTimer?.cancel();
+      state = state.copyWith(
+        statusLabel: st,
+        activeStep: st == 'VERIFIED' ? 4 : state.activeStep,
+        clearJobId: true,
+      );
+      refreshAll();
+    }
+  }
+
+  void _startPollingFallback(String jobId) {
+    _pollTimer?.cancel();
+    _pollTimer = Timer.periodic(const Duration(milliseconds: 500), (t) async {
+      if (state.activeJobId != jobId) {
+        t.cancel();
+        return;
+      }
+      try {
+        final data = await _api.pollJobEvents(jobId, after: _lastEventId);
+        final rawEvents = (data['events'] as List<dynamic>?) ?? [];
+        for (final item in rawEvents) {
+          final m = item as Map<String, dynamic>;
+          _handleEvent(
+            SseEvent(
+              id: (m['id'] as int?) ?? 0,
+              event: (m['event'] as String?) ?? 'log',
+              data: (m['data'] as Map<String, dynamic>?) ?? {},
+            ),
+          );
+        }
+        final st = data['status'] as String?;
+        if (st != null && st != 'RUNNING' && state.activeJobId == jobId) {
+          t.cancel();
+          state = state.copyWith(
+            statusLabel: st,
+            activeStep: st == 'VERIFIED' ? 4 : state.activeStep,
+            clearJobId: true,
+          );
+          refreshAll();
+        }
+      } catch (_) {}
+    });
+  }
+
   Future<void> launchRun({
     required String repoUrl,
     String? commit,
     required int count,
   }) async {
     await _sub?.cancel();
+    _pollTimer?.cancel();
+    _lastEventId = 0;
     state = state.copyWith(
       statusLabel: 'RUNNING',
       activeStep: 0,
@@ -186,39 +240,17 @@ class FactoryNotifier extends Notifier<FactoryState> {
       }
       state = state.copyWith(activeJobId: jobId);
       _sub = _api.streamJob(jobId).listen(
-        (ev) {
-          if (ev.event == 'step') {
-            final step = (ev.data['step'] as int?) ?? 0;
-            final label = ev.data['label'] ?? '';
-            final msg = ev.data['message'] ?? '';
-            state = state.copyWith(
-              activeStep: step,
-              logs: [...state.logs, '[$label] $msg'],
-            );
-          } else if (ev.event == 'log') {
-            state = state.copyWith(
-              logs: [...state.logs, '${ev.data['message'] ?? ''}'],
-            );
-          } else if (ev.event == 'error') {
-            state = state.copyWith(
-              logs: [...state.logs, 'ERROR: ${ev.data['message'] ?? ''}'],
-            );
-          } else if (ev.event == 'done') {
-            final st = (ev.data['status'] as String?) ?? 'VERIFIED';
-            state = state.copyWith(
-              statusLabel: st,
-              activeStep: st == 'VERIFIED' ? 4 : state.activeStep,
-              clearJobId: true,
-            );
-            refreshAll();
+        _handleEvent,
+        onError: (_) {
+          // Automatically fall back to cursor polling if SSE fails on web.
+          if (state.activeJobId == jobId) {
+            _startPollingFallback(jobId);
           }
         },
-        onError: (Object err) {
-          state = state.copyWith(
-            statusLabel: 'FAILED',
-            clearJobId: true,
-            logs: [...state.logs, 'Stream error: $err'],
-          );
+        onDone: () {
+          if (state.activeJobId == jobId && state.statusLabel == 'RUNNING') {
+            _startPollingFallback(jobId);
+          }
         },
       );
     } catch (e) {
@@ -235,6 +267,7 @@ class FactoryNotifier extends Notifier<FactoryState> {
     if (jid == null) return;
     await _api.cancelJob(jid);
     await _sub?.cancel();
+    _pollTimer?.cancel();
     state = state.copyWith(
       statusLabel: 'CANCELLED',
       clearJobId: true,

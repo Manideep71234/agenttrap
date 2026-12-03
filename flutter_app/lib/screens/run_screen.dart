@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../providers.dart';
@@ -96,7 +97,40 @@ class _RunScreenState extends ConsumerState<RunScreen> {
                     selected: {st.offlineMode},
                     onSelectionChanged: (sel) => notifier.setOfflineMode(sel.first),
                   ),
-                  const SizedBox(height: 12),
+                  const SizedBox(height: 10),
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 6,
+                    children: [
+                      ActionChip(
+                        label: const Text('itsdangerous'),
+                        onPressed: () {
+                          _repoCtrl.text = 'https://github.com/pallets/itsdangerous.git';
+                          _commitCtrl.text = '672971d66a2ef9f85151e53283113f33d642dabd';
+                        },
+                      ),
+                      ActionChip(
+                        label: const Text('typer'),
+                        onPressed: () {
+                          _repoCtrl.text = 'https://github.com/fastapi/typer.git';
+                          _commitCtrl.text = '';
+                        },
+                      ),
+                      ActionChip(
+                        avatar: const Icon(Icons.copy, size: 16),
+                        label: const Text('Copy CLI'),
+                        onPressed: () {
+                          final cmd =
+                              'uv run agenttrap analyze && uv run agenttrap generate --count ${_count.round()} --resume && uv run agenttrap validate --resume && uv run agenttrap build && uv run agenttrap report';
+                          Clipboard.setData(ClipboardData(text: cmd));
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            const SnackBar(content: Text('Copied equivalent CLI pipeline')),
+                          );
+                        },
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 10),
                   TextField(
                     controller: _repoCtrl,
                     decoration: const InputDecoration(

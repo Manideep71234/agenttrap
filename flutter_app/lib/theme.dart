@@ -7,6 +7,7 @@ class AgentTrapTheme {
   static const Color container = Color(0xFFDFF3E6);
   static const Color accent = Color(0xFFA5D6A7);
   static const Color text = Color(0xFF1B2B22);
+  static const Color error = Color(0xFFD64545);
 
   static ThemeData light() {
     final baseScheme = ColorScheme.fromSeed(
@@ -22,6 +23,8 @@ class AgentTrapTheme {
       onSecondary: text,
       surface: surface,
       onSurface: text,
+      error: error,
+      onError: Colors.white,
     );
     return ThemeData(
       useMaterial3: true,

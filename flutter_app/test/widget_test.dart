@@ -48,6 +48,11 @@ class MockAgentTrapApi implements AgentTrapApi {
   }
 
   @override
+  Future<Map<String, dynamic>> pollJobEvents(String jobId, {int after = 0}) async {
+    return {'job_id': jobId, 'status': 'VERIFIED', 'events': [], 'next_after': after};
+  }
+
+  @override
   Future<void> cancelJob(String jobId) async {}
 
   @override
@@ -157,6 +162,6 @@ void main() {
     await tester.tap(find.text('Report'));
     await tester.pumpAndSettle();
     expect(find.text('Validation Report'), findsOneWidget);
-    expect(find.text('Export & Share ZIP'), findsOneWidget);
+    expect(find.text('Export ZIP'), findsOneWidget);
   });
 }

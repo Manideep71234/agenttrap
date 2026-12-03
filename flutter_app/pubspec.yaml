@@ -1,5 +1,5 @@
 name: agenttrap_app
-description: "AgentTrap Track-1 Factory Flutter client."
+description: "AgentTrap Track-1 Factory Flutter Web PWA."
 publish_to: 'none'
 version: 1.0.0+1
 
@@ -15,8 +15,6 @@ dependencies:
   go_router: ^18.1.5
   flutter_markdown: ^0.7.7+1
   flutter_highlight: ^0.7.0
-  share_plus: ^13.3.1
-  flutter_secure_storage: ^11.2.0
 
 dev_dependencies:
   flutter_test:

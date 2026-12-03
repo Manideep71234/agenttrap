@@ -105,6 +105,29 @@ def test_no_wildcard_cors_header(tmp_path: Path) -> None:
     assert r.headers.get("access-control-allow-origin") != "*"
 
 
+def test_non_loopback_without_allow_lan_refuses_to_start() -> None:
+    pytest.importorskip("uvicorn")
+    from agenttrap.cli import app
+
+    res = CliRunner().invoke(app, ["ui", "--host", "0.0.0.0"])
+    assert res.exit_code == 1
+    assert "--allow-lan" in res.output
+
+
+def test_bearer_token_required_when_configured(tmp_path: Path) -> None:
+    pytest.importorskip("fastapi")
+    from fastapi.testclient import TestClient
+
+    from agenttrap.web_ui import create_app
+
+    app = create_app(config_path="config.yaml", fixtures_dir="demo_fixtures", auth_token="tok-123")
+    client = TestClient(app)
+
+    assert client.get("/api/tasks").status_code == 401
+    assert client.get("/api/tasks", headers={"Authorization": "Bearer wrong"}).status_code == 401
+    assert client.get("/api/tasks", headers={"Authorization": "Bearer tok-123"}).status_code == 200
+
+
 def test_offline_demo_sse_replay_concurrent_409_and_export(tmp_path: Path) -> None:
     client, root = _make_test_client(tmp_path)
 

@@ -135,9 +135,12 @@ def ui(
     open_browser: Annotated[
         bool, typer.Option("--open", help="Open dashboard in default browser")
     ] = False,
+    allow_lan: Annotated[
+        bool, typer.Option("--allow-lan", help="Allow non-loopback bind with bearer token auth")
+    ] = False,
     config: ConfigOpt = Path("config.yaml"),
 ) -> None:
-    """Launch the local AgentTrap Glassmorphic Pixel dashboard."""
+    """Launch the local AgentTrap FastAPI dashboard/API."""
     try:
         import uvicorn  # noqa: PLC0415
     except ImportError as exc:
@@ -147,16 +150,26 @@ def ui(
         )
         raise typer.Exit(code=1) from exc
 
-    if host not in ("127.0.0.1", "localhost", "::1"):
+    is_loopback = host in ("127.0.0.1", "localhost", "::1")
+    auth_token: str | None = None
+    if not is_loopback:
+        if not allow_lan:
+            typer.echo(
+                f"ERROR: Refusing to bind to non-loopback host '{host}' without --allow-lan.",
+                err=True,
+            )
+            raise typer.Exit(code=1)
+        import secrets  # noqa: PLC0415
+
+        auth_token = secrets.token_urlsafe(32)
         typer.echo(
-            f"WARNING: Binding dashboard to non-loopback host '{host}'. "
-            "AgentTrap UI has no authentication; expose only on trusted networks.",
-            err=True,
+            f"WARNING: Binding to non-loopback host '{host}' with --allow-lan.\n"
+            f"Bearer token (shown once): {auth_token}"
         )
 
     from agenttrap.web_ui import create_app  # noqa: PLC0415
 
-    app_instance = create_app(config_path=config)
+    app_instance = create_app(config_path=config, auth_token=auth_token)
     if open_browser:
         import threading  # noqa: PLC0415
         import webbrowser  # noqa: PLC0415

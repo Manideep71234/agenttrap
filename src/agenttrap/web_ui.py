@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+import hmac
 import io
 import json
 import re
@@ -134,11 +135,23 @@ def create_app(
     config_path: str | Path = "config.yaml",
     *,
     fixtures_dir: str | Path = "demo_fixtures",
+    auth_token: str | None = None,
 ) -> FastAPI:
     """Create the FastAPI dashboard application."""
     cfg_path = Path(config_path)
     fixtures_root = Path(fixtures_dir)
     app = FastAPI(title="AgentTrap Dashboard", docs_url=None, redoc_url=None)
+
+    if auth_token is not None:
+
+        @app.middleware("http")
+        async def _bearer_auth_middleware(request: Request, call_next: Any) -> Any:
+            if request.url.path.startswith("/api/"):
+                header = request.headers.get("authorization", "")
+                provided = header[7:].strip() if header.lower().startswith("bearer ") else ""
+                if not provided or not hmac.compare_digest(provided, auth_token):
+                    return JSONResponse({"detail": "Unauthorized"}, status_code=401)
+            return await call_next(request)
 
     jobs_lock = threading.Lock()
     jobs: dict[str, JobState] = {}

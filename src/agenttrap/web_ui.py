@@ -20,6 +20,7 @@ from typing import Any
 
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import HTMLResponse, JSONResponse, StreamingResponse
+from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field, field_validator
 
 from agenttrap.analyzer import analyze_repository, ensure_repo_checked_out
@@ -431,6 +432,10 @@ def create_app(
             media_type="application/zip",
             headers={"Content-Disposition": 'attachment; filename="agenttrap-reports.zip"'},
         )
+
+    flutter_web = Path("flutter_app/build/web")
+    if flutter_web.exists():
+        app.mount("/app", StaticFiles(directory=str(flutter_web), html=True), name="flutter_app")
 
     return app
 

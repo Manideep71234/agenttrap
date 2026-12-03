@@ -24,26 +24,31 @@ final _router = GoRouter(
       routes: [
         GoRoute(
           path: '/run',
-          pageBuilder: (c, s) => _fadePage(s, const RunScreen()),
+          pageBuilder: (c, s) => _fadePage(c, s, const RunScreen()),
         ),
         GoRoute(
           path: '/tasks',
-          pageBuilder: (c, s) => _fadePage(s, const TasksScreen()),
+          pageBuilder: (c, s) => _fadePage(c, s, const TasksScreen()),
         ),
         GoRoute(
           path: '/report',
-          pageBuilder: (c, s) => _fadePage(s, const ReportScreen()),
+          pageBuilder: (c, s) => _fadePage(c, s, const ReportScreen()),
         ),
       ],
     ),
   ],
 );
 
-CustomTransitionPage<void> _fadePage(GoRouterState state, Widget child) {
+CustomTransitionPage<void> _fadePage(
+  BuildContext context,
+  GoRouterState state,
+  Widget child,
+) {
+  final disableAnim = MediaQuery.maybeDisableAnimationsOf(context) ?? false;
   return CustomTransitionPage<void>(
     key: state.pageKey,
     child: child,
-    transitionDuration: const Duration(milliseconds: 180),
+    transitionDuration: disableAnim ? Duration.zero : const Duration(milliseconds: 200),
     transitionsBuilder: (_, animation, _, child) =>
         FadeTransition(opacity: animation, child: child),
   );
@@ -105,114 +110,124 @@ class _AppShell extends ConsumerWidget {
           context.go('/run');
         }
       },
-      child: LayoutBuilder(
-        builder: (context, constraints) {
-          final isWide = constraints.maxWidth >= 720;
-          final content = Center(
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 720),
-              child: Column(
-                children: [
-                  if (bannerMsgs.isNotEmpty)
-                    MaterialBanner(
-                      content: Text(bannerMsgs.join(' | ')),
-                      backgroundColor: Colors.red.shade50,
-                      actions: [
-                        TextButton(
-                          onPressed: () => ref.read(factoryProvider.notifier).refreshAll(),
-                          child: const Text('Retry'),
+      child: SafeArea(
+        child: LayoutBuilder(
+          builder: (context, constraints) {
+            final isWide = constraints.maxWidth >= 720;
+            final modeText = st.offlineMode ? 'OFFLINE' : (st.health?.mode == 'LIVE' ? 'LIVE' : 'OFFLINE');
+            final content = Center(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 720),
+                child: Column(
+                  children: [
+                    if (bannerMsgs.isNotEmpty)
+                      MaterialBanner(
+                        content: Text(
+                          bannerMsgs.join(' | '),
+                          maxLines: 3,
+                          overflow: TextOverflow.ellipsis,
                         ),
-                      ],
-                    ),
-                  Expanded(child: child),
-                ],
-              ),
-            ),
-          );
-
-          return Scaffold(
-            body: NestedScrollView(
-              headerSliverBuilder: (_, _) => [
-                SliverAppBar(
-                  title: const Hero(
-                    tag: 'brand-title',
-                    child: Material(
-                      color: Colors.transparent,
-                      child: Text(
-                        'AgentTrap Factory',
-                        style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
+                        backgroundColor: AgentTrapTheme.error.withValues(alpha: 0.1),
+                        actions: [
+                          TextButton(
+                            onPressed: () => ref.read(factoryProvider.notifier).refreshAll(),
+                            child: const Text('Retry'),
+                          ),
+                        ],
                       ),
-                    ),
-                  ),
-                  floating: true,
-                  actions: [
-                    Padding(
-                      padding: const EdgeInsets.only(right: 4),
-                      child: Chip(
-                        label: Text(st.offlineMode ? 'OFFLINE DEMO' : (st.health?.mode ?? 'LIVE')),
-                      ),
-                    ),
-                    IconButton(
-                      tooltip: 'Settings',
-                      icon: const Icon(Icons.settings_outlined),
-                      onPressed: () {
-                        showModalBottomSheet<void>(
-                          context: context,
-                          isScrollControlled: true,
-                          builder: (_) => const SettingsSheet(),
-                        );
-                      },
-                    ),
+                    Expanded(child: child),
                   ],
                 ),
-              ],
-              body: isWide
-                  ? Row(
-                      children: [
-                        NavigationRail(
-                          selectedIndex: _selectedIndex,
-                          onDestinationSelected: (i) => _navigate(context, i),
-                          labelType: NavigationRailLabelType.all,
-                          destinations: const [
-                            NavigationRailDestination(
-                              icon: Icon(Icons.play_circle_outline),
-                              label: Text('Run'),
-                            ),
-                            NavigationRailDestination(
-                              icon: Icon(Icons.list_alt),
-                              label: Text('Tasks'),
-                            ),
-                            NavigationRailDestination(
-                              icon: Icon(Icons.assessment_outlined),
-                              label: Text('Report'),
-                            ),
-                          ],
+              ),
+            );
+
+            return Scaffold(
+              body: NestedScrollView(
+                headerSliverBuilder: (_, _) => [
+                  SliverAppBar(
+                    title: const Hero(
+                      tag: 'brand-title',
+                      child: Material(
+                        color: Colors.transparent,
+                        child: Text(
+                          'AgentTrap Factory',
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
                         ),
-                        const VerticalDivider(width: 1),
-                        Expanded(child: content),
-                      ],
-                    )
-                  : content,
-            ),
-            bottomNavigationBar: isWide
-                ? null
-                : NavigationBar(
-                    selectedIndex: _selectedIndex,
-                    onDestinationSelected: (i) => _navigate(context, i),
-                    destinations: const [
-                      NavigationDestination(
-                        icon: Icon(Icons.play_circle_outline),
-                        label: 'Run',
                       ),
-                      NavigationDestination(icon: Icon(Icons.list_alt), label: 'Tasks'),
-                      NavigationDestination(
-                        icon: Icon(Icons.assessment_outlined),
-                        label: 'Report',
+                    ),
+                    floating: true,
+                    actions: [
+                      Padding(
+                        padding: const EdgeInsets.only(right: 4),
+                        child: Chip(
+                          visualDensity: VisualDensity.compact,
+                          label: Text(modeText),
+                        ),
+                      ),
+                      IconButton(
+                        tooltip: 'Settings',
+                        constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
+                        icon: const Icon(Icons.settings_outlined),
+                        onPressed: () {
+                          showModalBottomSheet<void>(
+                            context: context,
+                            isScrollControlled: true,
+                            builder: (_) => const SettingsSheet(),
+                          );
+                        },
                       ),
                     ],
                   ),
-          );
-        },
+                ],
+                body: isWide
+                    ? Row(
+                        children: [
+                          NavigationRail(
+                            selectedIndex: _selectedIndex,
+                            onDestinationSelected: (i) => _navigate(context, i),
+                            labelType: NavigationRailLabelType.all,
+                            destinations: const [
+                              NavigationRailDestination(
+                                icon: Icon(Icons.play_circle_outline),
+                                label: Text('Run'),
+                              ),
+                              NavigationRailDestination(
+                                icon: Icon(Icons.list_alt),
+                                label: Text('Tasks'),
+                              ),
+                              NavigationRailDestination(
+                                icon: Icon(Icons.assessment_outlined),
+                                label: Text('Report'),
+                              ),
+                            ],
+                          ),
+                          const VerticalDivider(width: 1),
+                          Expanded(child: content),
+                        ],
+                      )
+                    : content,
+              ),
+              bottomNavigationBar: isWide
+                  ? null
+                  : NavigationBar(
+                      selectedIndex: _selectedIndex,
+                      onDestinationSelected: (i) => _navigate(context, i),
+                      destinations: const [
+                        NavigationDestination(
+                          icon: Icon(Icons.play_circle_outline),
+                          label: 'Run',
+                        ),
+                        NavigationDestination(icon: Icon(Icons.list_alt), label: 'Tasks'),
+                        NavigationDestination(
+                          icon: Icon(Icons.assessment_outlined),
+                          label: 'Report',
+                        ),
+                      ],
+                    ),
+            );
+          },
+        ),
       ),
     );
   }

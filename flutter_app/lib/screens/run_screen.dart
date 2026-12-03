@@ -28,14 +28,23 @@ class _RunScreenState extends ConsumerState<RunScreen> {
     super.dispose();
   }
 
+  Color _statusColor(String status) {
+    if (status == 'VERIFIED') return AgentTrapTheme.primary;
+    if (status == 'FAILED' || status == 'CANCELLED') return AgentTrapTheme.error;
+    return AgentTrapTheme.primary;
+  }
+
   @override
   Widget build(BuildContext context) {
     final st = ref.watch(factoryProvider);
     final notifier = ref.read(factoryProvider.notifier);
     final report = st.report;
     final isRunning = st.activeJobId != null;
+    final disableAnim = MediaQuery.maybeDisableAnimationsOf(context) ?? false;
+    final animDur = disableAnim ? Duration.zero : const Duration(milliseconds: 200);
+    final textTheme = Theme.of(context).textTheme;
 
-    final steps = const [
+    const steps = [
       'AST SCAN',
       'TRAP SYNTHESIS',
       'HARBOR EMIT',
@@ -48,147 +57,190 @@ class _RunScreenState extends ConsumerState<RunScreen> {
     final g3Rate = _pct(tasks, (v) => v.gate3AllZero);
     final g4Rate = _pct(tasks, (v) => v.gate4DiversityPassed);
     final g5Rate = _pct(tasks, (v) => v.gate5FlakinessPassed);
-    final mutRate = report != null
-        ? '${(report.avgMutationKillRate * 100).round()}%'
-        : '0%';
+    final mutRate =
+        report != null ? '${(report.avgMutationKillRate * 100).round()}%' : '0%';
 
-    return RefreshIndicator(
-      onRefresh: notifier.refreshAll,
-      child: ListView(
-        padding: const EdgeInsets.all(16),
-        children: [
-          Card(
-            child: Padding(
-              padding: const EdgeInsets.all(16),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final wide = constraints.maxWidth >= 600;
+        final pad = wide ? 24.0 : 16.0;
+        final veryNarrow = constraints.maxWidth < 360;
+
+        return RefreshIndicator(
+          onRefresh: notifier.refreshAll,
+          child: ListView(
+            padding: EdgeInsets.all(pad),
+            children: [
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
+                  Text('Pipeline Launcher', style: textTheme.titleMedium),
                   Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    mainAxisSize: MainAxisSize.min,
                     children: [
-                      const Text(
-                        'Pipeline Launcher',
-                        style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
-                      ),
                       Chip(
+                        visualDensity: VisualDensity.compact,
                         avatar: Icon(
                           isRunning ? Icons.sync : Icons.verified_outlined,
                           size: 16,
-                          color: AgentTrapTheme.primary,
+                          color: _statusColor(st.statusLabel),
                         ),
                         label: Text(st.statusLabel),
                       ),
-                    ],
-                  ),
-                  const SizedBox(height: 12),
-                  SegmentedButton<bool>(
-                    segments: const [
-                      ButtonSegment(
-                        value: false,
-                        icon: Icon(Icons.bolt),
-                        label: Text('Live'),
-                      ),
-                      ButtonSegment(
-                        value: true,
-                        icon: Icon(Icons.replay_circle_filled_outlined),
-                        label: Text('Offline'),
-                      ),
-                    ],
-                    selected: {st.offlineMode},
-                    onSelectionChanged: (sel) => notifier.setOfflineMode(sel.first),
-                  ),
-                  const SizedBox(height: 10),
-                  Wrap(
-                    spacing: 8,
-                    runSpacing: 6,
-                    children: [
-                      ActionChip(
-                        label: const Text('itsdangerous'),
-                        onPressed: () {
-                          _repoCtrl.text = 'https://github.com/pallets/itsdangerous.git';
-                          _commitCtrl.text = '672971d66a2ef9f85151e53283113f33d642dabd';
-                        },
-                      ),
-                      ActionChip(
-                        label: const Text('typer'),
-                        onPressed: () {
-                          _repoCtrl.text = 'https://github.com/fastapi/typer.git';
-                          _commitCtrl.text = '';
-                        },
-                      ),
-                      ActionChip(
-                        avatar: const Icon(Icons.copy, size: 16),
-                        label: const Text('Copy CLI'),
-                        onPressed: () {
-                          final cmd =
-                              'uv run agenttrap analyze && uv run agenttrap generate --count ${_count.round()} --resume && uv run agenttrap validate --resume && uv run agenttrap build && uv run agenttrap report';
-                          Clipboard.setData(ClipboardData(text: cmd));
-                          ScaffoldMessenger.of(context).showSnackBar(
-                            const SnackBar(content: Text('Copied equivalent CLI pipeline')),
-                          );
-                        },
-                      ),
-                      ActionChip(
-                        avatar: const Icon(Icons.copy, size: 16),
-                        label: const Text('Copy Analyze CLI'),
-                        onPressed: () {
-                          Clipboard.setData(
-                            const ClipboardData(text: 'uv run agenttrap analyze'),
-                          );
-                          ScaffoldMessenger.of(context).showSnackBar(
-                            const SnackBar(content: Text('Copied: uv run agenttrap analyze')),
-                          );
-                        },
-                      ),
-                      ActionChip(
-                        avatar: const Icon(Icons.copy, size: 16),
-                        label: const Text('Copy Build CLI'),
-                        onPressed: () {
-                          Clipboard.setData(
-                            const ClipboardData(text: 'uv run agenttrap build'),
-                          );
-                          ScaffoldMessenger.of(context).showSnackBar(
-                            const SnackBar(content: Text('Copied: uv run agenttrap build')),
-                          );
-                        },
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 10),
-                  TextField(
-                    controller: _repoCtrl,
-                    decoration: const InputDecoration(
-                      labelText: 'GitHub Repository URL',
-                      border: OutlineInputBorder(),
-                    ),
-                  ),
-                  const SizedBox(height: 10),
-                  TextField(
-                    controller: _commitCtrl,
-                    decoration: const InputDecoration(
-                      labelText: 'Base Commit (7-40 hex, optional)',
-                      border: OutlineInputBorder(),
-                    ),
-                  ),
-                  const SizedBox(height: 10),
-                  Row(
-                    children: [
-                      Text('Tasks: ${_count.round()}'),
-                      Expanded(
-                        child: Slider(
-                          value: _count,
-                          min: 1,
-                          max: 20,
-                          divisions: 19,
-                          label: '${_count.round()}',
-                          onChanged: (v) => setState(() => _count = v),
+                      const SizedBox(width: 4),
+                      MenuAnchor(
+                        menuChildren: [
+                          MenuItemButton(
+                            onPressed: () {
+                              final cmd =
+                                  'uv run agenttrap analyze && uv run agenttrap generate --count ${_count.round()} --resume && uv run agenttrap validate --resume && uv run agenttrap build && uv run agenttrap report';
+                              Clipboard.setData(ClipboardData(text: cmd));
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                const SnackBar(content: Text('Copied full CLI pipeline')),
+                              );
+                            },
+                            child: const Text('Copy full pipeline CLI'),
+                          ),
+                          MenuItemButton(
+                            onPressed: () {
+                              Clipboard.setData(
+                                const ClipboardData(text: 'uv run agenttrap analyze'),
+                              );
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                const SnackBar(content: Text('Copied: uv run agenttrap analyze')),
+                              );
+                            },
+                            child: const Text('Copy analyze CLI'),
+                          ),
+                          MenuItemButton(
+                            onPressed: () {
+                              Clipboard.setData(
+                                const ClipboardData(text: 'uv run agenttrap build'),
+                              );
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                const SnackBar(content: Text('Copied: uv run agenttrap build')),
+                              );
+                            },
+                            child: const Text('Copy build CLI'),
+                          ),
+                        ],
+                        builder: (_, ctrl, _) => IconButton(
+                          tooltip: 'Copy command',
+                          constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
+                          icon: const Icon(Icons.terminal),
+                          onPressed: () => ctrl.isOpen ? ctrl.close() : ctrl.open(),
                         ),
                       ),
                     ],
                   ),
-                  Row(
+                ],
+              ),
+              const SizedBox(height: 8),
+              Card(
+                child: Padding(
+                  padding: const EdgeInsets.all(20),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      Expanded(
+                      SizedBox(
+                        width: double.infinity,
+                        child: SegmentedButton<bool>(
+                          segments: const [
+                            ButtonSegment(
+                              value: false,
+                              icon: Icon(Icons.bolt),
+                              label: Text('Live'),
+                            ),
+                            ButtonSegment(
+                              value: true,
+                              icon: Icon(Icons.replay_circle_filled_outlined),
+                              label: Text('Offline'),
+                            ),
+                          ],
+                          selected: {st.offlineMode},
+                          onSelectionChanged: (sel) => notifier.setOfflineMode(sel.first),
+                        ),
+                      ),
+                      const SizedBox(height: 12),
+                      SingleChildScrollView(
+                        scrollDirection: Axis.horizontal,
+                        child: Row(
+                          children: [
+                            ActionChip(
+                              label: const Text('itsdangerous'),
+                              onPressed: () {
+                                _repoCtrl.text = 'https://github.com/pallets/itsdangerous.git';
+                                _commitCtrl.text = '672971d66a2ef9f85151e53283113f33d642dabd';
+                              },
+                            ),
+                            const SizedBox(width: 8),
+                            ActionChip(
+                              label: const Text('typer'),
+                              onPressed: () {
+                                _repoCtrl.text = 'https://github.com/fastapi/typer.git';
+                                _commitCtrl.text = '';
+                              },
+                            ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(height: 12),
+                      Tooltip(
+                        message: _repoCtrl.text,
+                        child: TextField(
+                          controller: _repoCtrl,
+                          maxLines: 1,
+                          decoration: const InputDecoration(
+                            labelText: 'Repository URL',
+                            helperText: 'Strict https://github.com/<owner>/<repo> URL',
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: 12),
+                      AnimatedSize(
+                        duration: animDur,
+                        child: Theme(
+                          data: Theme.of(context).copyWith(dividerColor: Colors.transparent),
+                          child: ExpansionTile(
+                            tilePadding: EdgeInsets.zero,
+                            title: Text('Advanced', style: textTheme.bodyMedium),
+                            children: [
+                              const SizedBox(height: 4),
+                              TextField(
+                                controller: _commitCtrl,
+                                maxLines: 1,
+                                decoration: const InputDecoration(
+                                  labelText: 'Base Commit',
+                                  helperText: 'Optional 7-40 hex SHA',
+                                ),
+                              ),
+                              const SizedBox(height: 8),
+                            ],
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: 12),
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          Text('Task count', style: textTheme.bodyMedium),
+                          Text(
+                            '${_count.round()}',
+                            style: textTheme.titleMedium?.copyWith(color: AgentTrapTheme.primary),
+                          ),
+                        ],
+                      ),
+                      Slider(
+                        value: _count,
+                        min: 1,
+                        max: 20,
+                        divisions: 19,
+                        label: '${_count.round()}',
+                        onChanged: (v) => setState(() => _count = v),
+                      ),
+                      const SizedBox(height: 12),
+                      SizedBox(
+                        height: 52,
                         child: FilledButton.icon(
                           onPressed: isRunning
                               ? null
@@ -215,152 +267,177 @@ class _RunScreenState extends ConsumerState<RunScreen> {
                         ),
                       ),
                       if (isRunning) ...[
-                        const SizedBox(width: 8),
-                        OutlinedButton.icon(
-                          onPressed: notifier.cancelRun,
-                          icon: const Icon(Icons.stop),
-                          label: const Text('Cancel'),
+                        const SizedBox(height: 8),
+                        SizedBox(
+                          height: 48,
+                          child: OutlinedButton.icon(
+                            onPressed: notifier.cancelRun,
+                            icon: const Icon(Icons.stop),
+                            label: const Text('Cancel'),
+                          ),
                         ),
                       ],
+                      const SizedBox(height: 12),
+                      const Divider(),
+                      const SizedBox(height: 12),
+                      _buildActionButtons(context, ref, isRunning, veryNarrow),
                     ],
                   ),
-                  const SizedBox(height: 8),
-                  Row(
-                    children: [
-                      Expanded(
-                        child: OutlinedButton.icon(
-                          onPressed: isRunning
-                              ? null
-                              : () async {
-                                  final res = await ref.read(apiClientProvider).analyzeRepo();
-                                  if (context.mounted) {
-                                    ScaffoldMessenger.of(context).showSnackBar(
-                                      SnackBar(
-                                        content: Text(
-                                          'Analyzed: ${res['modules']} modules, '
-                                          '${res['pass_to_pass']} pass_to_pass',
-                                        ),
-                                      ),
-                                    );
-                                  }
-                                },
-                          icon: const Icon(Icons.search),
-                          label: const Text('Analyze'),
-                        ),
-                      ),
-                      const SizedBox(width: 8),
-                      Expanded(
-                        child: OutlinedButton.icon(
-                          onPressed: isRunning
-                              ? null
-                              : () async {
-                                  final res = await ref.read(apiClientProvider).buildDataset();
-                                  await notifier.refreshAll();
-                                  if (context.mounted) {
-                                    ScaffoldMessenger.of(context).showSnackBar(
-                                      SnackBar(
-                                        content: Text('Built dataset/: ${res['exported']} tasks'),
-                                      ),
-                                    );
-                                  }
-                                },
-                          icon: const Icon(Icons.inventory_2_outlined),
-                          label: const Text('Build'),
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 14),
-                  Row(
-                    children: List.generate(steps.length, (i) {
-                      final done = st.activeStep > i;
-                      final active = st.activeStep == i && isRunning;
-                      return Expanded(
-                        child: Container(
-                          margin: EdgeInsets.only(right: i < 3 ? 6 : 0),
-                          padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 4),
-                          decoration: BoxDecoration(
-                            color: done
-                                ? AgentTrapTheme.container
-                                : (active ? AgentTrapTheme.accent.withValues(alpha: 0.35) : Colors.white),
-                            borderRadius: BorderRadius.circular(8),
-                            border: Border.all(
-                              color: (done || active)
-                                  ? AgentTrapTheme.primary
-                                  : AgentTrapTheme.accent.withValues(alpha: 0.5),
-                            ),
-                          ),
-                          child: Column(
-                            children: [
-                              Icon(
-                                done
-                                    ? Icons.check_circle
-                                    : (active ? Icons.pending : Icons.circle_outlined),
-                                size: 16,
-                                color: AgentTrapTheme.primary,
-                              ),
-                              const SizedBox(height: 4),
-                              Text(
-                                steps[i],
-                                textAlign: TextAlign.center,
-                                style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w600),
-                              ),
-                            ],
-                          ),
-                        ),
-                      );
-                    }),
-                  ),
-                ],
+                ),
               ),
-            ),
-          ),
-          const SizedBox(height: 12),
-          Wrap(
-            spacing: 10,
-            runSpacing: 10,
-            children: [
-              _kpiCard('Accepted', '${report?.accepted ?? 0}/${report?.totalTasks ?? 0}', Icons.task_alt),
-              _kpiCard('Mutation Kill', mutRate, Icons.bug_report_outlined),
-              _kpiCard('G1 Nop Fail', g1Rate, Icons.block),
-              _kpiCard('G2 Oracle Pass', g2Rate, Icons.verified),
-              _kpiCard('G3 Shortcut Kill', g3Rate, Icons.security),
-              _kpiCard('G4 Diversity', g4Rate, Icons.diversity_3),
-              _kpiCard('G5 Flakiness OK', g5Rate, Icons.repeat),
-              _kpiCard('Rejected', '${report?.rejected ?? 0}', Icons.warning_amber_rounded),
-            ],
-          ),
-          const SizedBox(height: 12),
-          Card(
-            child: Padding(
-              padding: const EdgeInsets.all(14),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  const Text('Live Execution Log', style: TextStyle(fontWeight: FontWeight.bold)),
-                  const SizedBox(height: 8),
-                  Container(
+              const SizedBox(height: 20),
+              Text('Pipeline Progress', style: textTheme.titleMedium),
+              const SizedBox(height: 8),
+              Card(
+                child: Padding(
+                  padding: const EdgeInsets.all(20),
+                  child: wide
+                      ? Row(
+                          children: List.generate(steps.length, (i) {
+                            return Expanded(
+                              child: Padding(
+                                padding: EdgeInsets.only(right: i < 3 ? 8 : 0),
+                                child: _StepTile(
+                                  title: steps[i],
+                                  done: st.activeStep > i,
+                                  active: st.activeStep == i && isRunning,
+                                  vertical: false,
+                                ),
+                              ),
+                            );
+                          }),
+                        )
+                      : Column(
+                          children: List.generate(steps.length, (i) {
+                            return Padding(
+                              padding: EdgeInsets.only(bottom: i < 3 ? 8 : 0),
+                              child: _StepTile(
+                                title: steps[i],
+                                done: st.activeStep > i,
+                                active: st.activeStep == i && isRunning,
+                                vertical: true,
+                              ),
+                            );
+                          }),
+                        ),
+                ),
+              ),
+              const SizedBox(height: 20),
+              Text('Results', style: textTheme.titleMedium),
+              const SizedBox(height: 8),
+              GridView.builder(
+                shrinkWrap: true,
+                physics: const NeverScrollableScrollPhysics(),
+                gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
+                  maxCrossAxisExtent: 200,
+                  mainAxisExtent: 122,
+                  crossAxisSpacing: 12,
+                  mainAxisSpacing: 12,
+                ),
+                itemCount: 8,
+                itemBuilder: (_, idx) {
+                  final items = [
+                    ('Accepted', '${report?.accepted ?? 0}/${report?.totalTasks ?? 0}', Icons.task_alt),
+                    ('Mutation Kill', mutRate, Icons.bug_report_outlined),
+                    ('G1 Nop Fail', g1Rate, Icons.block),
+                    ('G2 Oracle Pass', g2Rate, Icons.verified),
+                    ('G3 Shortcut Kill', g3Rate, Icons.security),
+                    ('G4 Diversity', g4Rate, Icons.diversity_3),
+                    ('G5 Flakiness OK', g5Rate, Icons.repeat),
+                    ('Rejected', '${report?.rejected ?? 0}', Icons.warning_amber_rounded),
+                  ];
+                  final (label, val, icon) = items[idx];
+                  return _kpiCard(context, label, val, icon);
+                },
+              ),
+              const SizedBox(height: 20),
+              Text('Execution Log', style: textTheme.titleMedium),
+              const SizedBox(height: 8),
+              Card(
+                child: Padding(
+                  padding: const EdgeInsets.all(20),
+                  child: Container(
                     width: double.infinity,
                     constraints: const BoxConstraints(minHeight: 80, maxHeight: 200),
-                    padding: const EdgeInsets.all(10),
+                    padding: const EdgeInsets.all(12),
                     decoration: BoxDecoration(
                       color: Colors.white,
-                      borderRadius: BorderRadius.circular(10),
-                      border: Border.all(color: AgentTrapTheme.accent.withValues(alpha: 0.5)),
+                      borderRadius: BorderRadius.circular(16),
                     ),
                     child: SingleChildScrollView(
                       child: SelectableText(
                         st.logs.isEmpty ? 'No active run yet.' : st.logs.join('\n'),
-                        style: const TextStyle(fontFamily: 'monospace', fontSize: 12),
+                        style: const TextStyle(fontFamily: 'monospace', fontSize: 12, height: 1.4),
                       ),
                     ),
                   ),
-                ],
+                ),
               ),
-            ),
+            ],
           ),
-        ],
+        );
+      },
+    );
+  }
+
+  Widget _buildActionButtons(
+    BuildContext context,
+    WidgetRef ref,
+    bool isRunning,
+    bool stacked,
+  ) {
+    final notifier = ref.read(factoryProvider.notifier);
+    final analyzeBtn = SizedBox(
+      height: 48,
+      child: FilledButton.tonalIcon(
+        onPressed: isRunning
+            ? null
+            : () async {
+                final res = await ref.read(apiClientProvider).analyzeRepo();
+                if (context.mounted) {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(
+                      content: Text(
+                        'Analyzed: ${res['modules']} modules, ${res['pass_to_pass']} pass_to_pass',
+                      ),
+                    ),
+                  );
+                }
+              },
+        icon: const Icon(Icons.search),
+        label: const Text('Analyze'),
       ),
+    );
+    final buildBtn = SizedBox(
+      height: 48,
+      child: FilledButton.tonalIcon(
+        onPressed: isRunning
+            ? null
+            : () async {
+                final res = await ref.read(apiClientProvider).buildDataset();
+                await notifier.refreshAll();
+                if (context.mounted) {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(content: Text('Built dataset/: ${res['exported']} tasks')),
+                  );
+                }
+              },
+        icon: const Icon(Icons.inventory_2_outlined),
+        label: const Text('Build'),
+      ),
+    );
+    if (stacked) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [analyzeBtn, const SizedBox(height: 8), buildBtn],
+      );
+    }
+    return Row(
+      children: [
+        Expanded(child: analyzeBtn),
+        const SizedBox(width: 8),
+        Expanded(child: buildBtn),
+      ],
     );
   }
 
@@ -371,31 +448,101 @@ class _RunScreenState extends ConsumerState<RunScreen> {
     return '${((ok / withVal.length) * 100).round()}%';
   }
 
-  Widget _kpiCard(String label, String value, IconData icon) {
-    return SizedBox(
-      width: 165,
-      child: Card(
-        child: Padding(
-          padding: const EdgeInsets.all(12),
-          child: Row(
-            children: [
-              Icon(icon, color: AgentTrapTheme.primary),
-              const SizedBox(width: 10),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(label, style: const TextStyle(fontSize: 11)),
-                    Text(
-                      value,
-                      style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
-                    ),
-                  ],
-                ),
-              ),
-            ],
-          ),
+  Widget _kpiCard(BuildContext context, String label, String value, IconData icon) {
+    final tt = Theme.of(context).textTheme;
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(14),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [
+            CircleAvatar(
+              radius: 16,
+              backgroundColor: AgentTrapTheme.container,
+              child: Icon(icon, size: 18, color: AgentTrapTheme.primary),
+            ),
+            Text(
+              value,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: tt.headlineSmall?.copyWith(fontWeight: FontWeight.w800),
+            ),
+            Text(
+              label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: tt.labelSmall,
+            ),
+          ],
         ),
+      ),
+    );
+  }
+}
+
+class _StepTile extends StatelessWidget {
+  const _StepTile({
+    required this.title,
+    required this.done,
+    required this.active,
+    required this.vertical,
+  });
+
+  final String title;
+  final bool done;
+  final bool active;
+  final bool vertical;
+
+  @override
+  Widget build(BuildContext context) {
+    final statusText = done ? 'Done' : (active ? 'Running' : 'Pending');
+    final icon = done
+        ? Icons.check_circle
+        : (active ? Icons.pending : Icons.radio_button_unchecked);
+    final color = (done || active)
+        ? AgentTrapTheme.primary
+        : AgentTrapTheme.text.withValues(alpha: 0.45);
+
+    if (vertical) {
+      return Container(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+        decoration: BoxDecoration(
+          color: done ? AgentTrapTheme.container : Colors.white,
+          borderRadius: BorderRadius.circular(14),
+        ),
+        child: Row(
+          children: [
+            Icon(icon, size: 18, color: color),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Text(title, style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13)),
+            ),
+            Text(statusText, style: TextStyle(fontSize: 12, color: color)),
+          ],
+        ),
+      );
+    }
+
+    return Container(
+      padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 6),
+      decoration: BoxDecoration(
+        color: done ? AgentTrapTheme.container : Colors.white,
+        borderRadius: BorderRadius.circular(14),
+      ),
+      child: Column(
+        children: [
+          Icon(icon, size: 18, color: color),
+          const SizedBox(height: 4),
+          Text(
+            title,
+            textAlign: TextAlign.center,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600),
+          ),
+          Text(statusText, style: TextStyle(fontSize: 10, color: color)),
+        ],
       ),
     );
   }

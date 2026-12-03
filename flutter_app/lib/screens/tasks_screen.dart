@@ -26,11 +26,14 @@ class TasksScreen extends ConsumerWidget {
       return catOk && stOk;
     }).toList();
 
-    return RefreshIndicator(
-      onRefresh: notifier.refreshAll,
-      child: ListView(
-        padding: const EdgeInsets.all(16),
-        children: [
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final pad = constraints.maxWidth >= 600 ? 24.0 : 16.0;
+        return RefreshIndicator(
+          onRefresh: notifier.refreshAll,
+          child: ListView(
+            padding: EdgeInsets.all(pad),
+            children: [
           Wrap(
             spacing: 8,
             runSpacing: 6,
@@ -87,6 +90,8 @@ class TasksScreen extends ConsumerWidget {
             ...filtered.map((t) => _TaskCard(task: t)),
         ],
       ),
+        );
+      },
     );
   }
 }
@@ -104,18 +109,27 @@ class _TaskCard extends ConsumerWidget {
         borderRadius: BorderRadius.circular(16),
         onTap: () => _openInspector(context, ref, task),
         child: Padding(
-          padding: const EdgeInsets.all(14),
+          padding: const EdgeInsets.all(20),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  Text(
-                    task.taskId,
-                    style: const TextStyle(fontWeight: FontWeight.bold, fontFamily: 'monospace'),
+                  Expanded(
+                    child: Text(
+                      task.taskId,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(fontWeight: FontWeight.bold, fontFamily: 'monospace'),
+                    ),
                   ),
-                  Chip(label: Text(task.trapCategory)),
+                  const SizedBox(width: 8),
+                  Flexible(
+                    child: Chip(
+                      visualDensity: VisualDensity.compact,
+                      label: Text(task.trapCategory, overflow: TextOverflow.ellipsis),
+                    ),
+                  ),
                 ],
               ),
               const SizedBox(height: 4),
@@ -124,14 +138,16 @@ class _TaskCard extends ConsumerWidget {
                 style: const TextStyle(fontWeight: FontWeight.w600),
               ),
               const SizedBox(height: 8),
-              Row(
+              Wrap(
+                spacing: 8,
+                runSpacing: 4,
+                crossAxisAlignment: WrapCrossAlignment.center,
                 children: [
                   _gateIcon('G1', v?.gate1NopReward == 0.0),
                   _gateIcon('G2', v?.gate2OracleReward == 1.0),
                   _gateIcon('G3', v?.gate3AllZero ?? false),
                   _gateIcon('G4', v?.gate4DiversityPassed ?? false),
                   _gateIcon('G5', v?.gate5FlakinessPassed ?? false),
-                  const Spacer(),
                   if (v != null) Text('Mut ${(v.mutationKillRate * 100).round()}%'),
                 ],
               ),

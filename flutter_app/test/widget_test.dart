@@ -138,10 +138,10 @@ void main() {
 
     expect(find.text('AgentTrap Factory'), findsOneWidget);
     expect(find.text('Pipeline Launcher'), findsOneWidget);
-    await tester.drag(find.byType(ListView), const Offset(0, -400));
+    await tester.drag(find.byType(ListView), const Offset(0, -550));
     await tester.pumpAndSettle();
     expect(find.text('1/1'), findsOneWidget);
-    await tester.drag(find.byType(ListView), const Offset(0, 400));
+    await tester.drag(find.byType(ListView), const Offset(0, 550));
     await tester.pumpAndSettle();
 
     // Switch to Offline mode and launch
@@ -149,7 +149,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Replay Offline Demo'));
     await tester.pumpAndSettle();
-    await tester.drag(find.byType(ListView), const Offset(0, -600));
+    await tester.drag(find.byType(ListView), const Offset(0, -900));
     await tester.pumpAndSettle();
     expect(find.textContaining('Scanning seams'), findsOneWidget);
 
@@ -174,4 +174,32 @@ void main() {
     expect(find.text('Validation Report'), findsOneWidget);
     expect(find.text('Export ZIP'), findsOneWidget);
   });
+
+  for (final width in [360.0, 412.0, 768.0, 1280.0]) {
+    testWidgets('No horizontal overflow at ${width.toInt()}px', (WidgetTester tester) async {
+      tester.view.physicalSize = Size(width, 900);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            apiClientProvider.overrideWithValue(MockAgentTrapApi()),
+          ],
+          child: const AgentTrapApp(),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+
+      await tester.tap(find.text('Tasks'));
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+
+      await tester.tap(find.text('Report'));
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+    });
+  }
 }

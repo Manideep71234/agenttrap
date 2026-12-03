@@ -111,9 +111,15 @@ flutter build web --release --no-web-resources-cdn
 
 ## Dashboard Screenshots
 
-| Desktop (`1280x800`) | Phone (`390x844`) |
-|---|---|
-| ![Desktop UI](docs/ui_desktop.png) | ![Phone UI](docs/ui_phone.png) |
+| View | Desktop (`1280x800`) | Phone (`390x844`) |
+|---|---|---|
+| **Run** | ![Desktop Run](docs/ui_desktop.png) | ![Phone Run](docs/ui_phone.png) |
+| **Active Run** | ![Active Run](docs/ui_run_active_desktop.png) | — |
+| **Tasks** | ![Desktop Tasks](docs/ui_tasks_desktop.png) | ![Phone Tasks](docs/ui_tasks_phone.png) |
+| **Detail: Instruction** | ![Desktop Tab 1](docs/ui_detail_tab1_desktop.png) | ![Phone Tab 1](docs/ui_detail_tab1_phone.png) |
+| **Detail: `solve.sh`** | ![Desktop Tab 2](docs/ui_detail_tab2_desktop.png) | ![Phone Tab 2](docs/ui_detail_tab2_phone.png) |
+| **Detail: Tests (L1/L2/L3)** | ![Desktop Tab 3](docs/ui_detail_tab3_desktop.png) | ![Phone Tab 3](docs/ui_detail_tab3_phone.png) |
+| **Detail: Logs** | ![Desktop Tab 4](docs/ui_detail_tab4_desktop.png) | ![Phone Tab 4](docs/ui_detail_tab4_phone.png) |
 
 ## Honest Limitations
 

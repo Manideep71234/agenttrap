@@ -198,3 +198,8 @@ def test_offline_demo_sse_replay_concurrent_409_and_export(tmp_path: Path) -> No
         rep = json.loads(zf.read("report.json"))
         assert rep["summary"]["accepted"] >= 2
     assert (root / "dataset" / "fixture_001" / "task.toml").exists()
+
+    # Test standalone POST /api/build
+    bld = client.post("/api/build")
+    assert bld.status_code == 200
+    assert "exported" in bld.json()

@@ -128,6 +128,30 @@ class _RunScreenState extends ConsumerState<RunScreen> {
                           );
                         },
                       ),
+                      ActionChip(
+                        avatar: const Icon(Icons.copy, size: 16),
+                        label: const Text('Copy Analyze CLI'),
+                        onPressed: () {
+                          Clipboard.setData(
+                            const ClipboardData(text: 'uv run agenttrap analyze'),
+                          );
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            const SnackBar(content: Text('Copied: uv run agenttrap analyze')),
+                          );
+                        },
+                      ),
+                      ActionChip(
+                        avatar: const Icon(Icons.copy, size: 16),
+                        label: const Text('Copy Build CLI'),
+                        onPressed: () {
+                          Clipboard.setData(
+                            const ClipboardData(text: 'uv run agenttrap build'),
+                          );
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            const SnackBar(content: Text('Copied: uv run agenttrap build')),
+                          );
+                        },
+                      ),
                     ],
                   ),
                   const SizedBox(height: 10),
@@ -198,6 +222,52 @@ class _RunScreenState extends ConsumerState<RunScreen> {
                           label: const Text('Cancel'),
                         ),
                       ],
+                    ],
+                  ),
+                  const SizedBox(height: 8),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: OutlinedButton.icon(
+                          onPressed: isRunning
+                              ? null
+                              : () async {
+                                  final res = await ref.read(apiClientProvider).analyzeRepo();
+                                  if (context.mounted) {
+                                    ScaffoldMessenger.of(context).showSnackBar(
+                                      SnackBar(
+                                        content: Text(
+                                          'Analyzed: ${res['modules']} modules, '
+                                          '${res['pass_to_pass']} pass_to_pass',
+                                        ),
+                                      ),
+                                    );
+                                  }
+                                },
+                          icon: const Icon(Icons.search),
+                          label: const Text('Analyze'),
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: OutlinedButton.icon(
+                          onPressed: isRunning
+                              ? null
+                              : () async {
+                                  final res = await ref.read(apiClientProvider).buildDataset();
+                                  await notifier.refreshAll();
+                                  if (context.mounted) {
+                                    ScaffoldMessenger.of(context).showSnackBar(
+                                      SnackBar(
+                                        content: Text('Built dataset/: ${res['exported']} tasks'),
+                                      ),
+                                    );
+                                  }
+                                },
+                          icon: const Icon(Icons.inventory_2_outlined),
+                          label: const Text('Build'),
+                        ),
+                      ),
                     ],
                   ),
                   const SizedBox(height: 14),

@@ -17,6 +17,8 @@ abstract class AgentTrapApi {
   Stream<SseEvent> streamJob(String jobId, {int? lastEventId});
   Future<Map<String, dynamic>> pollJobEvents(String jobId, {int after = 0});
   Future<void> cancelJob(String jobId);
+  Future<Map<String, dynamic>> analyzeRepo();
+  Future<Map<String, dynamic>> buildDataset();
   Future<ReportData> getTasks();
   Future<TaskDetail> getTaskDetail(String taskId);
   Future<Map<String, dynamic>> revalidateTask(String taskId);
@@ -116,6 +118,18 @@ class DioAgentTrapApi implements AgentTrapApi {
   @override
   Future<void> cancelJob(String jobId) async {
     await _dio.post('/api/cancel/$jobId');
+  }
+
+  @override
+  Future<Map<String, dynamic>> analyzeRepo() async {
+    final res = await _dio.post<Map<String, dynamic>>('/api/analyze');
+    return res.data ?? {};
+  }
+
+  @override
+  Future<Map<String, dynamic>> buildDataset() async {
+    final res = await _dio.post<Map<String, dynamic>>('/api/build');
+    return res.data ?? {};
   }
 
   @override

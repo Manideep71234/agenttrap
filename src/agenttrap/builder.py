@@ -55,12 +55,12 @@ def build_dataset(
         for task_path in sorted(out_dir.iterdir()):
             if task_path.is_dir():
                 res = subprocess.run(
-                    [harbor_bin, "tasks", "check", str(task_path)],
+                    [harbor_bin, "check", str(task_path)],
                     capture_output=True,
                     text=True,
                     check=False,
                 )
-                logger.info("harbor tasks check %s -> rc=%d", task_path.name, res.returncode)
+                logger.info("harbor check %s -> rc=%d", task_path.name, res.returncode)
         harbor_checked = True
 
     return out_dir, exported, harbor_checked

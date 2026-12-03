@@ -56,6 +56,16 @@ class MockAgentTrapApi implements AgentTrapApi {
   Future<void> cancelJob(String jobId) async {}
 
   @override
+  Future<Map<String, dynamic>> analyzeRepo() async {
+    return {'modules': 8, 'pass_to_pass': 297, 'flaky_dropped': 0};
+  }
+
+  @override
+  Future<Map<String, dynamic>> buildDataset() async {
+    return {'exported': 1, 'output_dir': 'dataset', 'harbor_checked': false};
+  }
+
+  @override
   Future<ReportData> getTasks() async {
     return ReportData(
       repo: 'itsdangerous',

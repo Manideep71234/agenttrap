@@ -440,6 +440,41 @@ def create_app(
                 active_job_id["id"] = None
         return JSONResponse({"job_id": job_id, "status": "CANCELLED"})
 
+    @app.post("/api/analyze")
+    def run_analyze() -> JSONResponse:
+        with jobs_lock:
+            if _is_busy():
+                raise HTTPException(status_code=409, detail="Cannot analyze while a job is running")
+        cfg = _get_cfg()
+        analysis = analyze_repository(cfg, runs=3, skip_tests=False)
+        out_path = Path(cfg.paths.runs_dir) / "analysis.json"
+        out_path.parent.mkdir(parents=True, exist_ok=True)
+        out_path.write_text(analysis.model_dump_json(indent=2), encoding="utf-8")
+        return JSONResponse(
+            {
+                "modules": len(analysis.seams),
+                "pass_to_pass": len(analysis.pass_to_pass),
+                "flaky_dropped": len(analysis.flaky_tests),
+                "analysis_path": str(out_path),
+            }
+        )
+
+    @app.post("/api/build")
+    def run_build() -> JSONResponse:
+        with jobs_lock:
+            if _is_busy():
+                raise HTTPException(status_code=409, detail="Cannot build while a job is running")
+        cfg = _get_cfg()
+        out_dir, exported, checked = build_dataset(cfg)
+        generate_reports(cfg)
+        return JSONResponse(
+            {
+                "exported": exported,
+                "output_dir": str(out_dir),
+                "harbor_checked": checked,
+            }
+        )
+
     @app.get("/api/tasks")
     def list_tasks() -> JSONResponse:
         cfg = _get_cfg()

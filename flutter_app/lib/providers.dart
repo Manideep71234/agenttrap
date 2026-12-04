@@ -14,16 +14,25 @@ String defaultBackendUrl() {
 }
 
 class ConnectionSettings {
-  ConnectionSettings({String? baseUrl, this.token = ''})
-      : baseUrl = baseUrl ?? defaultBackendUrl();
+  ConnectionSettings({
+    String? baseUrl,
+    this.token = '',
+    this.isDarkTheme = true,
+  }) : baseUrl = baseUrl ?? defaultBackendUrl();
 
   final String baseUrl;
   final String token;
+  final bool isDarkTheme;
 
-  ConnectionSettings copyWith({String? baseUrl, String? token}) {
+  ConnectionSettings copyWith({
+    String? baseUrl,
+    String? token,
+    bool? isDarkTheme,
+  }) {
     return ConnectionSettings(
       baseUrl: baseUrl ?? this.baseUrl,
       token: token ?? this.token,
+      isDarkTheme: isDarkTheme ?? this.isDarkTheme,
     );
   }
 }
@@ -32,8 +41,16 @@ class SettingsNotifier extends Notifier<ConnectionSettings> {
   @override
   ConnectionSettings build() => ConnectionSettings();
 
-  void update(String baseUrl, String token) {
-    state = ConnectionSettings(baseUrl: baseUrl.trim(), token: token.trim());
+  void update(String baseUrl, String token, {bool? isDarkTheme}) {
+    state = ConnectionSettings(
+      baseUrl: baseUrl.trim(),
+      token: token.trim(),
+      isDarkTheme: isDarkTheme ?? state.isDarkTheme,
+    );
+  }
+
+  void setDarkTheme(bool isDark) {
+    state = state.copyWith(isDarkTheme: isDark);
   }
 }
 

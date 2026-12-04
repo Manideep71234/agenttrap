@@ -130,7 +130,7 @@ class MockAgentTrapApi implements AgentTrapApi {
 }
 
 void main() {
-  testWidgets('AgentTrap app renders Run, Tasks, Inspector, and Report with mocked API',
+  testWidgets('AgentTrap app renders Run, Tasks, Inspector, Report, and Frost toggle',
       (WidgetTester tester) async {
     await tester.pumpWidget(
       ProviderScope(
@@ -140,45 +140,66 @@ void main() {
         child: const AgentTrapApp(),
       ),
     );
-    await tester.pumpAndSettle();
+    await tester.pump(const Duration(milliseconds: 300));
+    await tester.pump(const Duration(milliseconds: 700));
 
     expect(find.text('AgentTrap Factory'), findsOneWidget);
     expect(find.text('Pipeline Launcher'), findsOneWidget);
     await tester.drag(find.byType(ListView), const Offset(0, -550));
-    await tester.pumpAndSettle();
+    await tester.pump(const Duration(milliseconds: 300));
+    await tester.pump(const Duration(milliseconds: 700));
     expect(find.text('1/1'), findsOneWidget);
     await tester.drag(find.byType(ListView), const Offset(0, 550));
-    await tester.pumpAndSettle();
+    await tester.pump(const Duration(milliseconds: 300));
+
+    // Toggle Frost light theme in Settings
+    await tester.tap(find.byIcon(Icons.settings_outlined));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(find.text('Aurora Night (Dark Glass)'), findsOneWidget);
+    await tester.tap(find.text('Aurora Night (Dark Glass)'));
+    await tester.pump(const Duration(milliseconds: 300));
+    Navigator.of(tester.element(find.text('Aurora Night (Dark Glass)'))).pop();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
 
     // Switch to Offline mode and launch
     await tester.tap(find.text('Offline'));
-    await tester.pumpAndSettle();
+    await tester.pump(const Duration(milliseconds: 300));
     await tester.tap(find.text('Replay Offline Demo'));
-    await tester.pumpAndSettle();
+    await tester.pump(const Duration(milliseconds: 400));
     await tester.drag(find.byType(ListView), const Offset(0, -900));
-    await tester.pumpAndSettle();
+    await tester.pump(const Duration(milliseconds: 400));
     expect(find.textContaining('Scanning seams'), findsOneWidget);
 
     // Navigate to Tasks tab and open inspector
     await tester.tap(find.text('Tasks'));
-    await tester.pumpAndSettle();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    await tester.pump(const Duration(milliseconds: 400));
     expect(find.text('fixture_001'), findsOneWidget);
     expect(find.byIcon(Icons.check_circle), findsWidgets);
 
     await tester.tap(find.text('fixture_001'));
-    await tester.pumpAndSettle();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
     expect(find.text('Re-run 5 Gates'), findsOneWidget);
     await tester.tap(find.text('Tests L1/2/3'));
-    await tester.pumpAndSettle();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
     expect(find.textContaining('LAYER 2: HIDDEN HYPOTHESIS'), findsOneWidget);
 
     // Close bottom sheet and navigate to Report
     Navigator.of(tester.element(find.text('Re-run 5 Gates'))).pop();
-    await tester.pumpAndSettle();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
     await tester.tap(find.text('Report'));
-    await tester.pumpAndSettle();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    await tester.pump(const Duration(milliseconds: 400));
     expect(find.text('Validation Report'), findsOneWidget);
     expect(find.text('Export ZIP'), findsOneWidget);
+    expect(tester.takeException(), isNull);
   });
 
   for (final width in [360.0, 412.0, 768.0, 1280.0]) {
@@ -196,15 +217,16 @@ void main() {
           child: const AgentTrapApp(),
         ),
       );
-      await tester.pumpAndSettle();
+      await tester.pump(const Duration(milliseconds: 700));
+      await tester.pump(const Duration(milliseconds: 700));
       expect(tester.takeException(), isNull);
 
       await tester.tap(find.text('Tasks'));
-      await tester.pumpAndSettle();
+      await tester.pump(const Duration(milliseconds: 400));
       expect(tester.takeException(), isNull);
 
       await tester.tap(find.text('Report'));
-      await tester.pumpAndSettle();
+      await tester.pump(const Duration(milliseconds: 400));
       expect(tester.takeException(), isNull);
     });
   }

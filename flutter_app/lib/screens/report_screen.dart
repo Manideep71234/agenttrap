@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../providers.dart';
+import '../widgets/glass.dart';
 
 class ReportScreen extends ConsumerStatefulWidget {
   const ReportScreen({super.key});
@@ -45,15 +46,16 @@ class _ReportScreenState extends ConsumerState<ReportScreen> {
       child: ListView(
         padding: const EdgeInsets.all(16),
         children: [
-          Card(
-            child: Padding(
-              padding: const EdgeInsets.all(16),
+          StaggeredEntrance(
+            index: 0,
+            child: GlassPanel(
+              padding: const EdgeInsets.all(20),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const Text(
+                  Text(
                     'Validation Report',
-                    style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+                    style: Theme.of(context).textTheme.titleMedium,
                   ),
                   const SizedBox(height: 8),
                   if (report == null)
@@ -98,10 +100,12 @@ class _ReportScreenState extends ConsumerState<ReportScreen> {
                     ],
                   ],
                   const SizedBox(height: 14),
-                  FilledButton.icon(
-                    onPressed: _exporting ? null : _exportZip,
-                    icon: const Icon(Icons.download),
-                    label: Text(_exporting ? 'Exporting...' : 'Export ZIP'),
+                  MagneticTap(
+                    child: FilledButton.icon(
+                      onPressed: _exporting ? null : _exportZip,
+                      icon: const Icon(Icons.download),
+                      label: Text(_exporting ? 'Exporting...' : 'Export ZIP'),
+                    ),
                   ),
                 ],
               ),
@@ -109,18 +113,32 @@ class _ReportScreenState extends ConsumerState<ReportScreen> {
           ),
           if (report != null) ...[
             const SizedBox(height: 12),
-            Card(
-              child: Padding(
-                padding: const EdgeInsets.all(14),
-                child: SelectableText(
-                  const JsonEncoder.withIndent('  ').convert({
-                    'repo': report.repo,
-                    'total': report.totalTasks,
-                    'accepted': report.accepted,
-                    'rejected': report.rejected,
-                    'avg_mutation_kill_rate': report.avgMutationKillRate,
-                  }),
-                  style: const TextStyle(fontFamily: 'monospace', fontSize: 12),
+            StaggeredEntrance(
+              index: 1,
+              child: GlassPanel(
+                padding: const EdgeInsets.all(16),
+                child: Container(
+                  width: double.infinity,
+                  padding: const EdgeInsets.all(14),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFF0A1A14).withValues(alpha: 0.92),
+                    borderRadius: BorderRadius.circular(16),
+                  ),
+                  child: SelectableText(
+                    const JsonEncoder.withIndent('  ').convert({
+                      'repo': report.repo,
+                      'total': report.totalTasks,
+                      'accepted': report.accepted,
+                      'rejected': report.rejected,
+                      'avg_mutation_kill_rate': report.avgMutationKillRate,
+                    }),
+                    style: const TextStyle(
+                      fontFamily: 'monospace',
+                      fontSize: 12,
+                      height: 1.4,
+                      color: Color(0xFFE8F5EE),
+                    ),
+                  ),
                 ),
               ),
             ),

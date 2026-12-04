@@ -52,7 +52,8 @@ class _SettingsSheetState extends ConsumerState<SettingsSheet> {
 
   @override
   Widget build(BuildContext context) {
-    return Padding(
+    final isDark = ref.watch(settingsProvider.select((s) => s.isDarkTheme));
+    return SingleChildScrollView(
       padding: EdgeInsets.fromLTRB(
         16,
         16,
@@ -63,13 +64,22 @@ class _SettingsSheetState extends ConsumerState<SettingsSheet> {
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text('Backend Settings', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
-          const SizedBox(height: 12),
+          Text('Settings', style: Theme.of(context).textTheme.titleMedium),
+          const SizedBox(height: 8),
+          SwitchListTile(
+            contentPadding: EdgeInsets.zero,
+            title: const Text('Aurora Night (Dark Glass)'),
+            subtitle: Text(
+              isDark ? 'Deep aurora gradient with frosted glass' : 'Frost light glass theme active',
+            ),
+            value: isDark,
+            onChanged: (v) => ref.read(settingsProvider.notifier).setDarkTheme(v),
+          ),
+          const SizedBox(height: 8),
           TextField(
             controller: _urlCtrl,
             decoration: const InputDecoration(
               labelText: 'Backend URL (e.g. http://127.0.0.1:8000)',
-              border: OutlineInputBorder(),
             ),
           ),
           const SizedBox(height: 10),
@@ -78,7 +88,6 @@ class _SettingsSheetState extends ConsumerState<SettingsSheet> {
             obscureText: true,
             decoration: const InputDecoration(
               labelText: 'Bearer Token (for --allow-lan)',
-              border: OutlineInputBorder(),
             ),
           ),
           const SizedBox(height: 12),

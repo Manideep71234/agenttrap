@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:ui';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_highlight/flutter_highlight.dart';
@@ -8,7 +9,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../models.dart';
 import '../providers.dart';
-import '../theme.dart';
+import '../widgets/glass.dart';
 
 class TasksScreen extends ConsumerWidget {
   const TasksScreen({super.key});
@@ -80,14 +81,21 @@ class TasksScreen extends ConsumerWidget {
           ),
           const SizedBox(height: 12),
           if (filtered.isEmpty)
-            const Card(
-              child: Padding(
+            const StaggeredEntrance(
+              index: 0,
+              child: GlassPanel(
                 padding: EdgeInsets.all(24),
                 child: Text('No tasks match the current filter. Run a job or pull to refresh.'),
               ),
             )
           else
-            ...filtered.map((t) => _TaskCard(task: t)),
+            ...List.generate(
+              filtered.length,
+              (i) => StaggeredEntrance(
+                index: i.clamp(0, 6),
+                child: _TaskCard(task: filtered[i]),
+              ),
+            ),
         ],
       ),
         );
@@ -103,73 +111,98 @@ class _TaskCard extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final v = task.validation;
-    return Card(
-      margin: const EdgeInsets.only(bottom: 10),
-      child: InkWell(
-        borderRadius: BorderRadius.circular(16),
-        onTap: () => _openInspector(context, ref, task),
-        child: Padding(
-          padding: const EdgeInsets.all(20),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  Expanded(
-                    child: Text(
-                      task.taskId,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(fontWeight: FontWeight.bold, fontFamily: 'monospace'),
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 10),
+      child: TranslucentTile(
+        padding: EdgeInsets.zero,
+        radius: 20,
+        child: InkWell(
+          borderRadius: BorderRadius.circular(20),
+          onTap: () => _openInspector(context, ref, task),
+          child: Padding(
+            padding: const EdgeInsets.all(20),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Expanded(
+                      child: Text(
+                        task.taskId,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(fontWeight: FontWeight.bold, fontFamily: 'monospace'),
+                      ),
                     ),
-                  ),
-                  const SizedBox(width: 8),
-                  Flexible(
-                    child: Chip(
-                      visualDensity: VisualDensity.compact,
-                      label: Text(task.trapCategory, overflow: TextOverflow.ellipsis),
+                    const SizedBox(width: 8),
+                    Flexible(
+                      child: Chip(
+                        visualDensity: VisualDensity.compact,
+                        label: Text(task.trapCategory, overflow: TextOverflow.ellipsis),
+                      ),
                     ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 4),
-              Text(
-                '${task.functionName} (${task.difficulty})',
-                style: const TextStyle(fontWeight: FontWeight.w600),
-              ),
-              const SizedBox(height: 8),
-              Wrap(
-                spacing: 8,
-                runSpacing: 4,
-                crossAxisAlignment: WrapCrossAlignment.center,
-                children: [
-                  _gateIcon('G1', v?.gate1NopReward == 0.0),
-                  _gateIcon('G2', v?.gate2OracleReward == 1.0),
-                  _gateIcon('G3', v?.gate3AllZero ?? false),
-                  _gateIcon('G4', v?.gate4DiversityPassed ?? false),
-                  _gateIcon('G5', v?.gate5FlakinessPassed ?? false),
-                  if (v != null) Text('Mut ${(v.mutationKillRate * 100).round()}%'),
-                ],
-              ),
-            ],
+                  ],
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  '${task.functionName} (${task.difficulty})',
+                  style: const TextStyle(fontWeight: FontWeight.w600),
+                ),
+                const SizedBox(height: 8),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 4,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: [
+                    _gateIcon(context, 'G1', v?.gate1NopReward == 0.0),
+                    _gateIcon(context, 'G2', v?.gate2OracleReward == 1.0),
+                    _gateIcon(context, 'G3', v?.gate3AllZero ?? false),
+                    _gateIcon(context, 'G4', v?.gate4DiversityPassed ?? false),
+                    _gateIcon(context, 'G5', v?.gate5FlakinessPassed ?? false),
+                    if (v != null) Text('Mut ${(v.mutationKillRate * 100).round()}%'),
+                  ],
+                ),
+              ],
+            ),
           ),
         ),
       ),
     );
   }
 
-  Widget _gateIcon(String label, bool passed) {
+  Widget _gateIcon(BuildContext context, String label, bool passed) {
+    final cs = Theme.of(context).colorScheme;
+    final disableAnim = MediaQuery.maybeDisableAnimationsOf(context) ?? false;
+    final color = passed ? cs.primary : cs.error;
+    Widget led = Container(
+      decoration: passed
+          ? BoxDecoration(
+              shape: BoxShape.circle,
+              boxShadow: [BoxShadow(color: color.withValues(alpha: 0.45), blurRadius: 8)],
+            )
+          : null,
+      child: Icon(
+        passed ? Icons.check_circle : Icons.cancel,
+        size: 16,
+        color: color,
+      ),
+    );
+    if (!disableAnim) {
+      led = TweenAnimationBuilder<double>(
+        tween: Tween(begin: 0.0, end: 1.0),
+        duration: const Duration(milliseconds: 350),
+        curve: Curves.easeOutBack,
+        builder: (_, t, child) => Transform.scale(scale: 0.65 + 0.35 * t, child: child),
+        child: led,
+      );
+    }
     return Padding(
       padding: const EdgeInsets.only(right: 8),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(
-            passed ? Icons.check_circle : Icons.cancel,
-            size: 16,
-            color: passed ? AgentTrapTheme.primary : Colors.red.shade700,
-          ),
-          const SizedBox(width: 2),
+          led,
+          const SizedBox(width: 4),
           Text(label, style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600)),
         ],
       ),
@@ -177,18 +210,41 @@ class _TaskCard extends ConsumerWidget {
   }
 
   void _openInspector(BuildContext context, WidgetRef ref, TaskSummary task) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
       useSafeArea: true,
-      builder: (_) => DraggableScrollableSheet(
-        expand: false,
-        initialChildSize: 0.85,
-        maxChildSize: 0.96,
-        minChildSize: 0.5,
-        builder: (ctx, scrollCtrl) => _TaskInspectorSheet(
-          taskId: task.taskId,
-          scrollController: scrollCtrl,
+      backgroundColor: Colors.transparent,
+      barrierColor: Colors.black54,
+      builder: (_) => ClipRRect(
+        borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+        child: BackdropFilter(
+          filter: ImageFilter.blur(sigmaX: 18, sigmaY: 18),
+          child: DecoratedBox(
+            decoration: BoxDecoration(
+              color: isDark
+                  ? const Color(0xFF0B1F17).withValues(alpha: 0.90)
+                  : const Color(0xFFF6FBF8).withValues(alpha: 0.92),
+              border: Border(
+                top: BorderSide(
+                  color: isDark
+                      ? Colors.white.withValues(alpha: 0.16)
+                      : Colors.black.withValues(alpha: 0.10),
+                ),
+              ),
+            ),
+            child: DraggableScrollableSheet(
+              expand: false,
+              initialChildSize: 0.85,
+              maxChildSize: 0.96,
+              minChildSize: 0.5,
+              builder: (ctx, scrollCtrl) => _TaskInspectorSheet(
+                taskId: task.taskId,
+                scrollController: scrollCtrl,
+              ),
+            ),
+          ),
         ),
       ),
     );
@@ -261,10 +317,14 @@ class _TaskInspectorSheetState extends ConsumerState<_TaskInspectorSheet> {
             child: Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                Text(
-                  widget.taskId,
-                  style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+                Expanded(
+                  child: Text(
+                    widget.taskId,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+                  ),
                 ),
+                const SizedBox(width: 8),
                 FilledButton.icon(
                   onPressed: _revalidating ? null : _revalidate,
                   icon: const Icon(Icons.refresh),
@@ -295,29 +355,59 @@ class _TaskInspectorSheetState extends ConsumerState<_TaskInspectorSheet> {
                           SingleChildScrollView(
                             controller: widget.scrollController,
                             padding: const EdgeInsets.all(12),
-                            child: HighlightView(
-                              _detail!.solveSh,
-                              language: 'bash',
-                              theme: githubTheme,
-                              padding: const EdgeInsets.all(12),
+                            child: ClipRRect(
+                              borderRadius: BorderRadius.circular(14),
+                              child: Container(
+                                color: Colors.white.withValues(alpha: 0.96),
+                                child: HighlightView(
+                                  _detail!.solveSh,
+                                  language: 'bash',
+                                  theme: githubTheme,
+                                  padding: const EdgeInsets.all(12),
+                                ),
+                              ),
                             ),
                           ),
                           SingleChildScrollView(
                             controller: widget.scrollController,
                             padding: const EdgeInsets.all(12),
-                            child: SelectableText(
-                              '=== LAYER 1: PUBLIC ===\n${_detail!.layer1PublicPy}\n'
-                              '=== LAYER 2: HIDDEN HYPOTHESIS ===\n${_detail!.layer2HiddenPy}\n'
-                              '=== LAYER 3: INTEGRITY GUARD ===\n${_detail!.layer3GuardPy}',
-                              style: const TextStyle(fontFamily: 'monospace', fontSize: 12),
+                            child: Container(
+                              padding: const EdgeInsets.all(14),
+                              decoration: BoxDecoration(
+                                color: const Color(0xFF0A1A14).withValues(alpha: 0.92),
+                                borderRadius: BorderRadius.circular(14),
+                              ),
+                              child: SelectableText(
+                                '=== LAYER 1: PUBLIC ===\n${_detail!.layer1PublicPy}\n'
+                                '=== LAYER 2: HIDDEN HYPOTHESIS ===\n${_detail!.layer2HiddenPy}\n'
+                                '=== LAYER 3: INTEGRITY GUARD ===\n${_detail!.layer3GuardPy}',
+                                style: const TextStyle(
+                                  fontFamily: 'monospace',
+                                  fontSize: 12,
+                                  height: 1.4,
+                                  color: Color(0xFFE8F5EE),
+                                ),
+                              ),
                             ),
                           ),
                           SingleChildScrollView(
                             controller: widget.scrollController,
                             padding: const EdgeInsets.all(12),
-                            child: SelectableText(
-                              const JsonEncoder.withIndent('  ').convert(_detail!.validation),
-                              style: const TextStyle(fontFamily: 'monospace', fontSize: 12),
+                            child: Container(
+                              padding: const EdgeInsets.all(14),
+                              decoration: BoxDecoration(
+                                color: const Color(0xFF0A1A14).withValues(alpha: 0.92),
+                                borderRadius: BorderRadius.circular(14),
+                              ),
+                              child: SelectableText(
+                                const JsonEncoder.withIndent('  ').convert(_detail!.validation),
+                                style: const TextStyle(
+                                  fontFamily: 'monospace',
+                                  fontSize: 12,
+                                  height: 1.4,
+                                  color: Color(0xFFE8F5EE),
+                                ),
+                              ),
                             ),
                           ),
                         ],

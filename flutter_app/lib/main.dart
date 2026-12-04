@@ -8,6 +8,8 @@ import 'screens/run_screen.dart';
 import 'screens/settings_sheet.dart';
 import 'screens/tasks_screen.dart';
 import 'theme.dart';
+import 'widgets/glass.dart';
+import 'widgets/starfield_background.dart';
 
 void main() {
   runApp(const ProviderScope(child: AgentTrapApp()));
@@ -48,20 +50,29 @@ CustomTransitionPage<void> _fadePage(
   return CustomTransitionPage<void>(
     key: state.pageKey,
     child: child,
-    transitionDuration: disableAnim ? Duration.zero : const Duration(milliseconds: 200),
-    transitionsBuilder: (_, animation, _, child) =>
-        FadeTransition(opacity: animation, child: child),
+    transitionDuration: disableAnim ? Duration.zero : const Duration(milliseconds: 220),
+    transitionsBuilder: (_, animation, secondaryAnimation, child) {
+      final curved = CurvedAnimation(parent: animation, curve: Curves.easeOutCubic);
+      return FadeTransition(
+        opacity: curved,
+        child: ScaleTransition(
+          scale: Tween<double>(begin: 0.985, end: 1.0).animate(curved),
+          child: child,
+        ),
+      );
+    },
   );
 }
 
-class AgentTrapApp extends StatelessWidget {
+class AgentTrapApp extends ConsumerWidget {
   const AgentTrapApp({super.key});
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    final isDark = ref.watch(settingsProvider.select((s) => s.isDarkTheme));
     return MaterialApp.router(
       title: 'AgentTrap',
-      theme: AgentTrapTheme.light(),
+      theme: isDark ? AgentTrapTheme.auroraNight() : AgentTrapTheme.frost(),
       routerConfig: _router,
       debugShowCheckedModeBanner: false,
     );
@@ -89,6 +100,7 @@ class _AppShell extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final st = ref.watch(factoryProvider);
+    final isDark = ref.watch(settingsProvider.select((s) => s.isDarkTheme));
     final bannerMsgs = <String>[];
     if (st.backendError != null) {
       bannerMsgs.add(st.backendError!);
@@ -127,7 +139,7 @@ class _AppShell extends ConsumerWidget {
                           maxLines: 3,
                           overflow: TextOverflow.ellipsis,
                         ),
-                        backgroundColor: AgentTrapTheme.error.withValues(alpha: 0.1),
+                        backgroundColor: Theme.of(context).colorScheme.error.withValues(alpha: 0.14),
                         actions: [
                           TextButton(
                             onPressed: () => ref.read(factoryProvider.notifier).refreshAll(),
@@ -141,11 +153,17 @@ class _AppShell extends ConsumerWidget {
               ),
             );
 
-            return Scaffold(
-              body: NestedScrollView(
-                headerSliverBuilder: (_, _) => [
-                  SliverAppBar(
-                    title: const Hero(
+            return StarfieldBackground(
+              isDark: isDark,
+              pointerNotifier: appPointerNotifier,
+              child: Scaffold(
+                backgroundColor: Colors.transparent,
+                body: NestedScrollView(
+                  headerSliverBuilder: (_, _) => [
+                    SliverAppBar(
+                      backgroundColor: Colors.transparent,
+                      surfaceTintColor: Colors.transparent,
+                      title: const Hero(
                       tag: 'brand-title',
                       child: Material(
                         color: Colors.transparent,
@@ -173,6 +191,9 @@ class _AppShell extends ConsumerWidget {
                           showModalBottomSheet<void>(
                             context: context,
                             isScrollControlled: true,
+                            backgroundColor: isDark
+                                ? const Color(0xFF0B1F17).withValues(alpha: 0.94)
+                                : const Color(0xFFF6FBF8).withValues(alpha: 0.96),
                             builder: (_) => const SettingsSheet(),
                           );
                         },
@@ -184,6 +205,7 @@ class _AppShell extends ConsumerWidget {
                     ? Row(
                         children: [
                           NavigationRail(
+                            backgroundColor: Colors.transparent,
                             selectedIndex: _selectedIndex,
                             onDestinationSelected: (i) => _navigate(context, i),
                             labelType: NavigationRailLabelType.all,
@@ -202,7 +224,12 @@ class _AppShell extends ConsumerWidget {
                               ),
                             ],
                           ),
-                          const VerticalDivider(width: 1),
+                          VerticalDivider(
+                            width: 1,
+                            color: isDark
+                                ? Colors.white.withValues(alpha: 0.10)
+                                : Colors.black.withValues(alpha: 0.08),
+                          ),
                           Expanded(child: content),
                         ],
                       )
@@ -211,6 +238,9 @@ class _AppShell extends ConsumerWidget {
               bottomNavigationBar: isWide
                   ? null
                   : NavigationBar(
+                      backgroundColor: isDark
+                          ? const Color(0xFF07110D).withValues(alpha: 0.72)
+                          : Colors.white.withValues(alpha: 0.78),
                       selectedIndex: _selectedIndex,
                       onDestinationSelected: (i) => _navigate(context, i),
                       destinations: const [
@@ -225,6 +255,7 @@ class _AppShell extends ConsumerWidget {
                         ),
                       ],
                     ),
+              ),
             );
           },
         ),

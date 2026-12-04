@@ -3,7 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../providers.dart';
-import '../theme.dart';
+import '../widgets/glass.dart';
 
 class RunScreen extends ConsumerStatefulWidget {
   const RunScreen({super.key});
@@ -28,10 +28,10 @@ class _RunScreenState extends ConsumerState<RunScreen> {
     super.dispose();
   }
 
-  Color _statusColor(String status) {
-    if (status == 'VERIFIED') return AgentTrapTheme.primary;
-    if (status == 'FAILED' || status == 'CANCELLED') return AgentTrapTheme.error;
-    return AgentTrapTheme.primary;
+  Color _statusColor(BuildContext context, String status) {
+    final cs = Theme.of(context).colorScheme;
+    if (status == 'FAILED' || status == 'CANCELLED') return cs.error;
+    return cs.primary;
   }
 
   @override
@@ -43,6 +43,8 @@ class _RunScreenState extends ConsumerState<RunScreen> {
     final disableAnim = MediaQuery.maybeDisableAnimationsOf(context) ?? false;
     final animDur = disableAnim ? Duration.zero : const Duration(milliseconds: 200);
     final textTheme = Theme.of(context).textTheme;
+    final cs = Theme.of(context).colorScheme;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
 
     const steps = [
       'AST SCAN',
@@ -52,13 +54,6 @@ class _RunScreenState extends ConsumerState<RunScreen> {
     ];
 
     final tasks = report?.tasks ?? [];
-    final g1Rate = _pct(tasks, (v) => v.gate1NopReward == 0.0);
-    final g2Rate = _pct(tasks, (v) => v.gate2OracleReward == 1.0);
-    final g3Rate = _pct(tasks, (v) => v.gate3AllZero);
-    final g4Rate = _pct(tasks, (v) => v.gate4DiversityPassed);
-    final g5Rate = _pct(tasks, (v) => v.gate5FlakinessPassed);
-    final mutRate =
-        report != null ? '${(report.avgMutationKillRate * 100).round()}%' : '0%';
 
     return LayoutBuilder(
       builder: (context, constraints) {
@@ -78,14 +73,10 @@ class _RunScreenState extends ConsumerState<RunScreen> {
                   Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      Chip(
-                        visualDensity: VisualDensity.compact,
-                        avatar: Icon(
-                          isRunning ? Icons.sync : Icons.verified_outlined,
-                          size: 16,
-                          color: _statusColor(st.statusLabel),
-                        ),
-                        label: Text(st.statusLabel),
+                      _PulseStatusPill(
+                        label: st.statusLabel,
+                        isRunning: isRunning,
+                        color: _statusColor(context, st.statusLabel),
                       ),
                       const SizedBox(width: 4),
                       MenuAnchor(
@@ -136,8 +127,9 @@ class _RunScreenState extends ConsumerState<RunScreen> {
                 ],
               ),
               const SizedBox(height: 8),
-              Card(
-                child: Padding(
+              StaggeredEntrance(
+                index: 0,
+                child: GlassPanel(
                   padding: const EdgeInsets.all(20),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -226,7 +218,7 @@ class _RunScreenState extends ConsumerState<RunScreen> {
                           Text('Task count', style: textTheme.bodyMedium),
                           Text(
                             '${_count.round()}',
-                            style: textTheme.titleMedium?.copyWith(color: AgentTrapTheme.primary),
+                            style: textTheme.titleMedium?.copyWith(color: cs.primary),
                           ),
                         ],
                       ),
@@ -239,31 +231,34 @@ class _RunScreenState extends ConsumerState<RunScreen> {
                         onChanged: (v) => setState(() => _count = v),
                       ),
                       const SizedBox(height: 12),
-                      SizedBox(
-                        height: 52,
-                        child: FilledButton.icon(
-                          onPressed: isRunning
-                              ? null
-                              : () async {
-                                  await notifier.launchRun(
-                                    repoUrl: _repoCtrl.text,
-                                    commit: _commitCtrl.text,
-                                    count: _count.round(),
-                                  );
-                                  if (context.mounted) {
-                                    ScaffoldMessenger.of(context).showSnackBar(
-                                      SnackBar(
-                                        content: Text(
-                                          st.offlineMode
-                                              ? 'Replaying offline fixtures...'
-                                              : 'Launched live pipeline...',
-                                        ),
-                                      ),
+                      MagneticTap(
+                        child: SizedBox(
+                          height: 52,
+                          width: double.infinity,
+                          child: FilledButton.icon(
+                            onPressed: isRunning
+                                ? null
+                                : () async {
+                                    await notifier.launchRun(
+                                      repoUrl: _repoCtrl.text,
+                                      commit: _commitCtrl.text,
+                                      count: _count.round(),
                                     );
-                                  }
-                                },
-                          icon: const Icon(Icons.play_arrow),
-                          label: Text(st.offlineMode ? 'Replay Offline Demo' : 'Launch Run'),
+                                    if (context.mounted) {
+                                      ScaffoldMessenger.of(context).showSnackBar(
+                                        SnackBar(
+                                          content: Text(
+                                            st.offlineMode
+                                                ? 'Replaying offline fixtures...'
+                                                : 'Launched live pipeline...',
+                                          ),
+                                        ),
+                                      );
+                                    }
+                                  },
+                            icon: const Icon(Icons.play_arrow),
+                            label: Text(st.offlineMode ? 'Replay Offline Demo' : 'Launch Run'),
+                          ),
                         ),
                       ),
                       if (isRunning) ...[
@@ -288,38 +283,51 @@ class _RunScreenState extends ConsumerState<RunScreen> {
               const SizedBox(height: 20),
               Text('Pipeline Progress', style: textTheme.titleMedium),
               const SizedBox(height: 8),
-              Card(
-                child: Padding(
+              StaggeredEntrance(
+                index: 1,
+                child: GlassPanel(
                   padding: const EdgeInsets.all(20),
-                  child: wide
-                      ? Row(
-                          children: List.generate(steps.length, (i) {
-                            return Expanded(
-                              child: Padding(
-                                padding: EdgeInsets.only(right: i < 3 ? 8 : 0),
-                                child: _StepTile(
-                                  title: steps[i],
-                                  done: st.activeStep > i,
-                                  active: st.activeStep == i && isRunning,
-                                  vertical: false,
-                                ),
-                              ),
-                            );
-                          }),
-                        )
-                      : Column(
-                          children: List.generate(steps.length, (i) {
-                            return Padding(
-                              padding: EdgeInsets.only(bottom: i < 3 ? 8 : 0),
-                              child: _StepTile(
-                                title: steps[i],
-                                done: st.activeStep > i,
-                                active: st.activeStep == i && isRunning,
-                                vertical: true,
-                              ),
-                            );
-                          }),
-                        ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      _AnimatedProgressSweep(
+                        active: isRunning,
+                        progress: isRunning
+                            ? ((st.activeStep + 0.5) / steps.length).clamp(0.05, 1.0)
+                            : (st.activeStep >= steps.length ? 1.0 : 0.0),
+                      ),
+                      const SizedBox(height: 12),
+                      wide
+                          ? Row(
+                              children: List.generate(steps.length, (i) {
+                                return Expanded(
+                                  child: Padding(
+                                    padding: EdgeInsets.only(right: i < 3 ? 8 : 0),
+                                    child: _StepTile(
+                                      title: steps[i],
+                                      done: st.activeStep > i,
+                                      active: st.activeStep == i && isRunning,
+                                      vertical: false,
+                                    ),
+                                  ),
+                                );
+                              }),
+                            )
+                          : Column(
+                              children: List.generate(steps.length, (i) {
+                                return Padding(
+                                  padding: EdgeInsets.only(bottom: i < 3 ? 8 : 0),
+                                  child: _StepTile(
+                                    title: steps[i],
+                                    done: st.activeStep > i,
+                                    active: st.activeStep == i && isRunning,
+                                    vertical: true,
+                                  ),
+                                );
+                              }),
+                            ),
+                    ],
+                  ),
                 ),
               ),
               const SizedBox(height: 20),
@@ -337,41 +345,56 @@ class _RunScreenState extends ConsumerState<RunScreen> {
                 itemCount: 8,
                 itemBuilder: (_, idx) {
                   final items = [
-                    ('Accepted', '${report?.accepted ?? 0}/${report?.totalTasks ?? 0}', Icons.task_alt),
-                    ('Mutation Kill', mutRate, Icons.bug_report_outlined),
-                    ('G1 Nop Fail', g1Rate, Icons.block),
-                    ('G2 Oracle Pass', g2Rate, Icons.verified),
-                    ('G3 Shortcut Kill', g3Rate, Icons.security),
-                    ('G4 Diversity', g4Rate, Icons.diversity_3),
-                    ('G5 Flakiness OK', g5Rate, Icons.repeat),
+                    ('Accepted', (report?.accepted ?? 0).toDouble(), (double v) => '${v.round()}/${report?.totalTasks ?? 0}', Icons.task_alt),
+                    ('Mutation Kill', report != null ? report.avgMutationKillRate * 100 : 0.0, (double v) => '${v.round()}%', Icons.bug_report_outlined),
+                    ('G1 Nop Fail', _pctNum(tasks, (v) => v.gate1NopReward == 0.0), (double v) => '${v.round()}%', Icons.block),
+                    ('G2 Oracle Pass', _pctNum(tasks, (v) => v.gate2OracleReward == 1.0), (double v) => '${v.round()}%', Icons.verified),
+                    ('G3 Shortcut Kill', _pctNum(tasks, (v) => v.gate3AllZero), (double v) => '${v.round()}%', Icons.security),
+                    ('G4 Diversity', _pctNum(tasks, (v) => v.gate4DiversityPassed), (double v) => '${v.round()}%', Icons.diversity_3),
+                    ('G5 Flakiness OK', _pctNum(tasks, (v) => v.gate5FlakinessPassed), (double v) => '${v.round()}%', Icons.repeat),
                     (
                       'Synthesis failed: ${report?.synthesisFailed ?? 0} · Gate rejected: ${report?.rejected ?? 0}',
-                      '${(report?.synthesisFailed ?? 0) + (report?.rejected ?? 0)}',
+                      ((report?.synthesisFailed ?? 0) + (report?.rejected ?? 0)).toDouble(),
+                      (double v) => '${v.round()}',
                       Icons.warning_amber_rounded,
                     ),
                   ];
-                  final (label, val, icon) = items[idx];
-                  return _kpiCard(context, label, val, icon);
+                  final (label, targetVal, fmt, icon) = items[idx];
+                  return StaggeredEntrance(
+                    index: 2 + (idx ~/ 2),
+                    child: _kpiCard(context, label, targetVal, fmt, icon),
+                  );
                 },
               ),
               const SizedBox(height: 20),
               Text('Execution Log', style: textTheme.titleMedium),
               const SizedBox(height: 8),
-              Card(
-                child: Padding(
+              StaggeredEntrance(
+                index: 6,
+                child: GlassPanel(
                   padding: const EdgeInsets.all(20),
                   child: Container(
                     width: double.infinity,
                     constraints: const BoxConstraints(minHeight: 80, maxHeight: 200),
                     padding: const EdgeInsets.all(12),
                     decoration: BoxDecoration(
-                      color: Colors.white,
+                      color: isDark
+                          ? Colors.black.withValues(alpha: 0.55)
+                          : const Color(0xFF0A1A14).withValues(alpha: 0.90),
                       borderRadius: BorderRadius.circular(16),
+                      border: Border.all(
+                        color: cs.primary.withValues(alpha: 0.18),
+                      ),
                     ),
                     child: SingleChildScrollView(
                       child: SelectableText(
                         st.logs.isEmpty ? 'No active run yet.' : st.logs.join('\n'),
-                        style: const TextStyle(fontFamily: 'monospace', fontSize: 12, height: 1.4),
+                        style: const TextStyle(
+                          fontFamily: 'monospace',
+                          fontSize: 12,
+                          height: 1.4,
+                          color: Color(0xFFE8F5EE),
+                        ),
                       ),
                     ),
                   ),
@@ -391,43 +414,49 @@ class _RunScreenState extends ConsumerState<RunScreen> {
     bool stacked,
   ) {
     final notifier = ref.read(factoryProvider.notifier);
-    final analyzeBtn = SizedBox(
-      height: 48,
-      child: FilledButton.tonalIcon(
-        onPressed: isRunning
-            ? null
-            : () async {
-                final res = await ref.read(apiClientProvider).analyzeRepo();
-                if (context.mounted) {
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    SnackBar(
-                      content: Text(
-                        'Analyzed: ${res['modules']} modules, ${res['pass_to_pass']} pass_to_pass',
+    final analyzeBtn = MagneticTap(
+      child: SizedBox(
+        height: 48,
+        width: double.infinity,
+        child: FilledButton.tonalIcon(
+          onPressed: isRunning
+              ? null
+              : () async {
+                  final res = await ref.read(apiClientProvider).analyzeRepo();
+                  if (context.mounted) {
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      SnackBar(
+                        content: Text(
+                          'Analyzed: ${res['modules']} modules, ${res['pass_to_pass']} pass_to_pass',
+                        ),
                       ),
-                    ),
-                  );
-                }
-              },
-        icon: const Icon(Icons.search),
-        label: const Text('Analyze'),
+                    );
+                  }
+                },
+          icon: const Icon(Icons.search),
+          label: const Text('Analyze'),
+        ),
       ),
     );
-    final buildBtn = SizedBox(
-      height: 48,
-      child: FilledButton.tonalIcon(
-        onPressed: isRunning
-            ? null
-            : () async {
-                final res = await ref.read(apiClientProvider).buildDataset();
-                await notifier.refreshAll();
-                if (context.mounted) {
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    SnackBar(content: Text('Built dataset/: ${res['exported']} tasks')),
-                  );
-                }
-              },
-        icon: const Icon(Icons.inventory_2_outlined),
-        label: const Text('Build'),
+    final buildBtn = MagneticTap(
+      child: SizedBox(
+        height: 48,
+        width: double.infinity,
+        child: FilledButton.tonalIcon(
+          onPressed: isRunning
+              ? null
+              : () async {
+                  final res = await ref.read(apiClientProvider).buildDataset();
+                  await notifier.refreshAll();
+                  if (context.mounted) {
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      SnackBar(content: Text('Built dataset/: ${res['exported']} tasks')),
+                    );
+                  }
+                },
+          icon: const Icon(Icons.inventory_2_outlined),
+          label: const Text('Build'),
+        ),
       ),
     );
     if (stacked) {
@@ -445,38 +474,195 @@ class _RunScreenState extends ConsumerState<RunScreen> {
     );
   }
 
-  String _pct(List<dynamic> tasks, bool Function(dynamic v) pred) {
+  double _pctNum(List<dynamic> tasks, bool Function(dynamic v) pred) {
     final withVal = tasks.where((t) => t.validation != null).toList();
-    if (withVal.isEmpty) return '0%';
+    if (withVal.isEmpty) return 0.0;
     final ok = withVal.where((t) => pred(t.validation)).length;
-    return '${((ok / withVal.length) * 100).round()}%';
+    return (ok / withVal.length) * 100.0;
   }
 
-  Widget _kpiCard(BuildContext context, String label, String value, IconData icon) {
+  Widget _kpiCard(
+    BuildContext context,
+    String label,
+    double targetVal,
+    String Function(double) formatter,
+    IconData icon,
+  ) {
     final tt = Theme.of(context).textTheme;
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(14),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+    final cs = Theme.of(context).colorScheme;
+    return TranslucentTile(
+      padding: const EdgeInsets.all(14),
+      radius: 20,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        children: [
+          CircleAvatar(
+            radius: 16,
+            backgroundColor: cs.primary.withValues(alpha: 0.16),
+            child: Icon(icon, size: 18, color: cs.primary),
+          ),
+          AnimatedCounterText(
+            target: targetVal,
+            formatter: formatter,
+            style: tt.headlineSmall?.copyWith(fontWeight: FontWeight.w800),
+          ),
+          Text(
+            label,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: tt.labelSmall,
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _PulseStatusPill extends StatefulWidget {
+  const _PulseStatusPill({
+    required this.label,
+    required this.isRunning,
+    required this.color,
+  });
+
+  final String label;
+  final bool isRunning;
+  final Color color;
+
+  @override
+  State<_PulseStatusPill> createState() => _PulseStatusPillState();
+}
+
+class _PulseStatusPillState extends State<_PulseStatusPill> with SingleTickerProviderStateMixin {
+  late final AnimationController _ctrl;
+
+  @override
+  void initState() {
+    super.initState();
+    _ctrl = AnimationController(vsync: this, duration: const Duration(milliseconds: 1400));
+    if (widget.isRunning) _ctrl.repeat();
+  }
+
+  @override
+  void didUpdateWidget(covariant _PulseStatusPill oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.isRunning && !_ctrl.isAnimating) {
+      _ctrl.repeat();
+    } else if (!widget.isRunning && _ctrl.isAnimating) {
+      _ctrl.stop();
+    }
+  }
+
+  @override
+  void dispose() {
+    _ctrl.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final disableAnim = MediaQuery.maybeDisableAnimationsOf(context) ?? false;
+    return Stack(
+      alignment: Alignment.center,
+      children: [
+        if (widget.isRunning && !disableAnim)
+          AnimatedBuilder(
+            animation: _ctrl,
+            builder: (_, _) {
+              final v = _ctrl.value;
+              return Container(
+                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(20),
+                  border: Border.all(
+                    color: widget.color.withValues(alpha: (1.0 - v) * 0.65),
+                    width: 1.5 + v * 2.5,
+                  ),
+                ),
+                child: Opacity(opacity: 0, child: Text(widget.label)),
+              );
+            },
+          ),
+        Chip(
+          visualDensity: VisualDensity.compact,
+          avatar: Icon(
+            widget.isRunning ? Icons.sync : Icons.verified_outlined,
+            size: 16,
+            color: widget.color,
+          ),
+          label: Text(widget.label),
+        ),
+      ],
+    );
+  }
+}
+
+class _AnimatedProgressSweep extends StatefulWidget {
+  const _AnimatedProgressSweep({required this.active, required this.progress});
+  final bool active;
+  final double progress;
+
+  @override
+  State<_AnimatedProgressSweep> createState() => _AnimatedProgressSweepState();
+}
+
+class _AnimatedProgressSweepState extends State<_AnimatedProgressSweep>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _ctrl;
+
+  @override
+  void initState() {
+    super.initState();
+    _ctrl = AnimationController(vsync: this, duration: const Duration(milliseconds: 1600));
+    if (widget.active) _ctrl.repeat();
+  }
+
+  @override
+  void didUpdateWidget(covariant _AnimatedProgressSweep oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.active && !_ctrl.isAnimating) {
+      _ctrl.repeat();
+    } else if (!widget.active && _ctrl.isAnimating) {
+      _ctrl.stop();
+    }
+  }
+
+  @override
+  void dispose() {
+    _ctrl.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    final disableAnim = MediaQuery.maybeDisableAnimationsOf(context) ?? false;
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(4),
+      child: SizedBox(
+        height: 4,
+        child: Stack(
+          fit: StackFit.expand,
           children: [
-            CircleAvatar(
-              radius: 16,
-              backgroundColor: AgentTrapTheme.container,
-              child: Icon(icon, size: 18, color: AgentTrapTheme.primary),
-            ),
-            Text(
-              value,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: tt.headlineSmall?.copyWith(fontWeight: FontWeight.w800),
-            ),
-            Text(
-              label,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: tt.labelSmall,
+            ColoredBox(color: cs.onSurface.withValues(alpha: 0.10)),
+            FractionallySizedBox(
+              alignment: Alignment.centerLeft,
+              widthFactor: widget.progress.clamp(0.0, 1.0),
+              child: (widget.active && !disableAnim)
+                  ? AnimatedBuilder(
+                      animation: _ctrl,
+                      builder: (_, _) => DecoratedBox(
+                        decoration: BoxDecoration(
+                          gradient: LinearGradient(
+                            begin: Alignment(-1.5 + _ctrl.value * 3.0, 0),
+                            end: Alignment(-0.5 + _ctrl.value * 3.0, 0),
+                            colors: [cs.primary, cs.secondary, cs.primary],
+                          ),
+                        ),
+                      ),
+                    )
+                  : ColoredBox(color: cs.primary),
             ),
           ],
         ),
@@ -500,24 +686,49 @@ class _StepTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    final disableAnim = MediaQuery.maybeDisableAnimationsOf(context) ?? false;
     final statusText = done ? 'Done' : (active ? 'Running' : 'Pending');
     final icon = done
         ? Icons.check_circle
         : (active ? Icons.pending : Icons.radio_button_unchecked);
     final color = (done || active)
-        ? AgentTrapTheme.primary
-        : AgentTrapTheme.text.withValues(alpha: 0.45);
+        ? cs.primary
+        : cs.onSurface.withValues(alpha: 0.45);
+
+    Widget iconWidget = Icon(icon, size: 18, color: color);
+    if (done && !disableAnim) {
+      iconWidget = TweenAnimationBuilder<double>(
+        tween: Tween(begin: 0.6, end: 1.0),
+        duration: const Duration(milliseconds: 360),
+        curve: Curves.elasticOut,
+        builder: (_, s, child) => Transform.scale(scale: s, child: child),
+        child: iconWidget,
+      );
+    }
+
+    final boxDecor = BoxDecoration(
+      color: (done || active)
+          ? cs.primary.withValues(alpha: active ? 0.16 : 0.10)
+          : cs.onSurface.withValues(alpha: 0.04),
+      borderRadius: BorderRadius.circular(14),
+      border: Border.all(
+        color: active
+            ? cs.primary.withValues(alpha: 0.55)
+            : cs.onSurface.withValues(alpha: 0.10),
+      ),
+      boxShadow: active
+          ? [BoxShadow(color: cs.primary.withValues(alpha: 0.25), blurRadius: 12)]
+          : null,
+    );
 
     if (vertical) {
       return Container(
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-        decoration: BoxDecoration(
-          color: done ? AgentTrapTheme.container : Colors.white,
-          borderRadius: BorderRadius.circular(14),
-        ),
+        decoration: boxDecor,
         child: Row(
           children: [
-            Icon(icon, size: 18, color: color),
+            iconWidget,
             const SizedBox(width: 10),
             Expanded(
               child: Text(title, style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13)),
@@ -530,13 +741,10 @@ class _StepTile extends StatelessWidget {
 
     return Container(
       padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 6),
-      decoration: BoxDecoration(
-        color: done ? AgentTrapTheme.container : Colors.white,
-        borderRadius: BorderRadius.circular(14),
-      ),
+      decoration: boxDecor,
       child: Column(
         children: [
-          Icon(icon, size: 18, color: color),
+          iconWidget,
           const SizedBox(height: 4),
           Text(
             title,

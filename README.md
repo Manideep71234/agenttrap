@@ -3,6 +3,8 @@
 **AgentTrap** is a zero-budget, local-first **validated task factory** that generates benchmark tasks (validated against Harbor 0.27.0 task schema; full `harbor check` needs a paid LLM key) engineered to resist reward hacking in AI coding agents.
 
 > Positioning: AgentTrap is not a novel benchmark suite—it is a **validated task factory** that pairs AST seam analysis, free-tier LLM synthesis, a three-layer Harbor verifier, and a 5-gate validation harness so only empirically verified, shortcut-resistant tasks reach `dataset/`.
+>
+> **Live Static Demo (GitHub Pages)**: https://manideep71234.github.io/agenttrap/ *(static replay from a real run; run `agenttrap ui` locally for live Docker + LLM generation)*.
 
 ## Architecture
 

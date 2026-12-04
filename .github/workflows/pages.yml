@@ -1,0 +1,60 @@
+name: Deploy GitHub Pages Static Demo
+
+on:
+  push:
+    branches:
+      - master
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.50.1'
+          channel: 'stable'
+          cache: true
+
+      - name: Build Flutter Web static demo
+        working-directory: flutter_app
+        run: |
+          flutter pub get
+          flutter build web --release --no-web-resources-cdn --base-href /agenttrap/ --dart-define=STATIC_DEMO=true
+
+      - name: Copy site_data and 404 fallback
+        run: |
+          cp -r site_data flutter_app/build/web/site_data
+          cp flutter_app/build/web/index.html flutter_app/build/web/404.html
+
+      - name: Configure Pages
+        uses: actions/configure-pages@v5
+
+      - name: Upload Pages artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: flutter_app/build/web
+
+  deploy:
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    runs-on: ubuntu-latest
+    needs: build
+    steps:
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4

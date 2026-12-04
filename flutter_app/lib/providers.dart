@@ -57,9 +57,18 @@ class SettingsNotifier extends Notifier<ConnectionSettings> {
 final settingsProvider =
     NotifierProvider<SettingsNotifier, ConnectionSettings>(SettingsNotifier.new);
 
+const bool kStaticDemoEnv = bool.fromEnvironment('STATIC_DEMO', defaultValue: false);
+
 final apiClientProvider = Provider<AgentTrapApi>((ref) {
   final settings = ref.watch(settingsProvider);
   return DioAgentTrapApi(baseUrl: settings.baseUrl, token: settings.token);
+});
+
+final staticApiProvider = Provider<AgentTrapApi>((ref) => StaticAgentTrapApi());
+
+final effectiveApiProvider = Provider<AgentTrapApi>((ref) {
+  final isStatic = ref.watch(factoryProvider.select((s) => s.isStaticDemo));
+  return isStatic ? ref.watch(staticApiProvider) : ref.watch(apiClientProvider);
 });
 
 class FactoryState {
@@ -69,6 +78,8 @@ class FactoryState {
     this.report,
     this.loading = false,
     this.offlineMode = false,
+    this.isStaticDemo = kStaticDemoEnv,
+    this.isReplaying = false,
     this.statusLabel = 'READY',
     this.activeStep = 0,
     this.activeJobId,
@@ -82,6 +93,8 @@ class FactoryState {
   final ReportData? report;
   final bool loading;
   final bool offlineMode;
+  final bool isStaticDemo;
+  final bool isReplaying;
   final String statusLabel;
   final int activeStep;
   final String? activeJobId;
@@ -96,6 +109,8 @@ class FactoryState {
     ReportData? report,
     bool? loading,
     bool? offlineMode,
+    bool? isStaticDemo,
+    bool? isReplaying,
     String? statusLabel,
     int? activeStep,
     String? activeJobId,
@@ -110,6 +125,8 @@ class FactoryState {
       report: report ?? this.report,
       loading: loading ?? this.loading,
       offlineMode: offlineMode ?? this.offlineMode,
+      isStaticDemo: isStaticDemo ?? this.isStaticDemo,
+      isReplaying: isReplaying ?? this.isReplaying,
       statusLabel: statusLabel ?? this.statusLabel,
       activeStep: activeStep ?? this.activeStep,
       activeJobId: clearJobId ? null : (activeJobId ?? this.activeJobId),
@@ -124,10 +141,12 @@ class FactoryNotifier extends Notifier<FactoryState> {
   StreamSubscription<SseEvent>? _sub;
   Timer? _pollTimer;
   int _lastEventId = 0;
+  int _replayGen = 0;
 
   @override
   FactoryState build() {
     ref.onDispose(() {
+      _replayGen++;
       _sub?.cancel();
       _pollTimer?.cancel();
     });
@@ -136,18 +155,96 @@ class FactoryNotifier extends Notifier<FactoryState> {
   }
 
   AgentTrapApi get _api => ref.read(apiClientProvider);
+  AgentTrapApi get _staticApi => ref.read(staticApiProvider);
 
   Future<void> refreshAll() async {
     state = state.copyWith(loading: true, clearBackendError: true);
+    if (kStaticDemoEnv) {
+      await _loadStaticFallback(null);
+      return;
+    }
     try {
       final h = await _api.getHealth();
       final r = await _api.getTasks();
-      state = state.copyWith(health: h, report: r, loading: false);
+      state = state.copyWith(
+        health: h,
+        report: r,
+        loading: false,
+        isStaticDemo: false,
+      );
     } catch (e) {
+      await _loadStaticFallback(e);
+    }
+  }
+
+  Future<void> _loadStaticFallback(Object? originalErr) async {
+    try {
+      final h = await _staticApi.getHealth();
+      final r = await _staticApi.getTasks();
+      state = state.copyWith(
+        health: h,
+        report: r,
+        loading: false,
+        isStaticDemo: true,
+        clearBackendError: true,
+      );
+    } catch (_) {
       state = state.copyWith(
         loading: false,
-        backendError: 'Backend unreachable: $e',
+        backendError: 'Backend unreachable: $originalErr',
       );
+    }
+  }
+
+  Future<void> replayStaticDemo() async {
+    if (state.isReplaying) return;
+    final gen = ++_replayGen;
+    state = state.copyWith(
+      isReplaying: true,
+      statusLabel: 'REPLAYING',
+      activeStep: 0,
+      logs: ['[REPLAY] Loading replayed run events...'],
+    );
+    try {
+      final events = await _staticApi.getReplayEvents();
+      for (final ev in events) {
+        if (!ref.mounted || gen != _replayGen) return;
+        await Future<void>.delayed(const Duration(milliseconds: 280));
+        if (!ref.mounted || gen != _replayGen) return;
+        final kind = (ev['event'] as String?) ?? 'log';
+        final data = (ev['data'] as Map<String, dynamic>?) ?? {};
+        if (kind == 'step') {
+          final step = (data['step'] as int?) ?? 0;
+          final label = data['label'] ?? '';
+          final msg = data['message'] ?? '';
+          state = state.copyWith(
+            activeStep: step,
+            logs: [...state.logs, '[$label] $msg'],
+          );
+        } else if (kind == 'log') {
+          state = state.copyWith(
+            logs: [...state.logs, '${data['message'] ?? ''}'],
+          );
+        } else if (kind == 'done') {
+          state = state.copyWith(
+            statusLabel: 'REPLAYED',
+            activeStep: 4,
+            isReplaying: false,
+          );
+          return;
+        }
+      }
+      if (ref.mounted && gen == _replayGen) {
+        state = state.copyWith(statusLabel: 'REPLAYED', activeStep: 4, isReplaying: false);
+      }
+    } catch (e) {
+      if (ref.mounted && gen == _replayGen) {
+        state = state.copyWith(
+          isReplaying: false,
+          statusLabel: 'READY',
+          logs: [...state.logs, 'Replay error: $e'],
+        );
+      }
     }
   }
 

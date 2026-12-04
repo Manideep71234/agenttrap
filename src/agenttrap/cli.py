@@ -13,6 +13,7 @@ from agenttrap.config import load_config
 from agenttrap.llm import ProviderRouter
 from agenttrap.logging_utils import setup_logging
 from agenttrap.reporter import generate_reports
+from agenttrap.static_export import export_static_site
 from agenttrap.synthesizer import synthesize_tasks
 from agenttrap.validator import validate_all_tasks
 
@@ -177,6 +178,19 @@ def ui(
         threading.Timer(1.0, lambda: webbrowser.open(f"http://{host}:{port}")).start()
 
     uvicorn.run(app_instance, host=host, port=port)
+
+
+@app.command("export-static")
+def export_static(
+    out: Annotated[
+        Path, typer.Option("--out", "-o", help="Output directory for static site JSON")
+    ] = Path("site_data"),
+    config: ConfigOpt = Path("config.yaml"),
+) -> None:
+    """Export redacted static JSON data from dataset/ and runs/ for GitHub Pages."""
+    cfg = load_config(config)
+    out_dir = export_static_site(cfg, out)
+    typer.echo(f"Exported static site data -> {out_dir}")
 
 
 if __name__ == "__main__":

@@ -1,0 +1,14 @@
+{
+  "task_id": "task_013",
+  "task": {},
+  "task_toml": "",
+  "validation": {},
+  "instruction_md": "",
+  "solve_sh": "",
+  "layer1_public_py": "",
+  "layer2_hidden_py": "",
+  "layer3_guard_py": "",
+  "test_sh": "",
+  "gate_logs": {},
+  "mutation_score": 0.0
+}

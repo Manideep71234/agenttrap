@@ -23,6 +23,7 @@ abstract class AgentTrapApi {
   Future<TaskDetail> getTaskDetail(String taskId);
   Future<Map<String, dynamic>> revalidateTask(String taskId);
   Future<Uint8List> exportZip();
+  Future<List<Map<String, dynamic>>> getReplayEvents();
 }
 
 class DioAgentTrapApi implements AgentTrapApi {
@@ -159,4 +160,81 @@ class DioAgentTrapApi implements AgentTrapApi {
     );
     return Uint8List.fromList(res.data ?? []);
   }
+
+  @override
+  Future<List<Map<String, dynamic>>> getReplayEvents() async => const [];
+}
+
+/// Read-only static JSON API for GitHub Pages (relative `site_data/*.json` paths).
+class StaticAgentTrapApi implements AgentTrapApi {
+  StaticAgentTrapApi()
+      : _dio = Dio(
+          BaseOptions(
+            connectTimeout: const Duration(seconds: 8),
+            receiveTimeout: const Duration(seconds: 15),
+          ),
+        );
+
+  final Dio _dio;
+
+  @override
+  Future<HealthStatus> getHealth() async => const HealthStatus(
+        dockerAvailable: false,
+        modelValidationOk: false,
+        mode: 'STATIC',
+      );
+
+  @override
+  Future<ReportData> getTasks() async {
+    final res = await _dio.get<Map<String, dynamic>>('site_data/report.json');
+    return ReportData.fromJson(res.data ?? {});
+  }
+
+  @override
+  Future<TaskDetail> getTaskDetail(String taskId) async {
+    final res = await _dio.get<Map<String, dynamic>>('site_data/tasks/$taskId.json');
+    return TaskDetail.fromJson(res.data ?? {});
+  }
+
+  @override
+  Future<List<Map<String, dynamic>>> getReplayEvents() async {
+    final res = await _dio.get<List<dynamic>>('site_data/replay_events.json');
+    return (res.data ?? []).whereType<Map<String, dynamic>>().toList();
+  }
+
+  @override
+  Future<Map<String, dynamic>> startRun({
+    required String repoUrl,
+    String? commit,
+    required int count,
+    required bool offlineDemo,
+  }) =>
+      throw UnsupportedError('Unavailable in static demo');
+
+  @override
+  Stream<SseEvent> streamJob(String jobId, {int? lastEventId}) =>
+      const Stream<SseEvent>.empty();
+
+  @override
+  Future<Map<String, dynamic>> pollJobEvents(String jobId, {int after = 0}) async => {};
+
+  @override
+  Future<void> cancelJob(String jobId) =>
+      throw UnsupportedError('Unavailable in static demo');
+
+  @override
+  Future<Map<String, dynamic>> analyzeRepo() =>
+      throw UnsupportedError('Unavailable in static demo');
+
+  @override
+  Future<Map<String, dynamic>> buildDataset() =>
+      throw UnsupportedError('Unavailable in static demo');
+
+  @override
+  Future<Map<String, dynamic>> revalidateTask(String taskId) =>
+      throw UnsupportedError('Unavailable in static demo');
+
+  @override
+  Future<Uint8List> exportZip() =>
+      throw UnsupportedError('Unavailable in static demo');
 }

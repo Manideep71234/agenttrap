@@ -1,6 +1,7 @@
 # AgentTrap — Submission
 
 **Repository**: https://github.com/Manideep71234/agenttrap
+**Live Demo (Static Replay)**: https://manideep71234.github.io/agenttrap/ *(replayed results from a real run; run `agenttrap ui` locally for live generation)*
 
 ## 5-Line Summary
 1. **AgentTrap** is a zero-budget, local-first **validated task factory** that generates benchmark tasks for `pallets/itsdangerous` (validated against Harbor 0.27.0 task schema; full `harbor check` needs a paid LLM key).

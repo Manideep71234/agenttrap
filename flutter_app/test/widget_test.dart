@@ -127,6 +127,35 @@ class MockAgentTrapApi implements AgentTrapApi {
 
   @override
   Future<Uint8List> exportZip() async => Uint8List.fromList([80, 75, 5, 6]);
+
+  @override
+  Future<List<Map<String, dynamic>>> getReplayEvents() async => const [];
+}
+
+class MockFailingHealthApi extends MockAgentTrapApi {
+  @override
+  Future<HealthStatus> getHealth() async => throw Exception('offline');
+}
+
+class MockStaticJsonApi extends MockAgentTrapApi {
+  @override
+  Future<HealthStatus> getHealth() async => const HealthStatus(
+        dockerAvailable: false,
+        modelValidationOk: false,
+        mode: 'STATIC',
+      );
+
+  @override
+  Future<List<Map<String, dynamic>>> getReplayEvents() async => const [
+        {
+          'event': 'step',
+          'data': {'step': 0, 'label': 'AST SCAN', 'message': '[REPLAY] Scanning seams...'},
+        },
+        {
+          'event': 'done',
+          'data': {'status': 'VERIFIED', 'mode': 'STATIC REPLAY'},
+        },
+      ];
 }
 
 void main() {
@@ -230,4 +259,38 @@ void main() {
       expect(tester.takeException(), isNull);
     });
   }
+
+  testWidgets('Static demo fallback activates when /api/health fails and replays events',
+      (WidgetTester tester) async {
+    tester.view.physicalSize = const Size(1280, 900);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          apiClientProvider.overrideWithValue(MockFailingHealthApi()),
+          staticApiProvider.overrideWithValue(MockStaticJsonApi()),
+        ],
+        child: const AgentTrapApp(),
+      ),
+    );
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+    await tester.pump(const Duration(milliseconds: 700));
+
+    expect(find.text('STATIC DEMO'), findsOneWidget);
+    expect(
+      find.textContaining('Static demo: replayed results from a real run'),
+      findsOneWidget,
+    );
+    expect(find.text('Replay demo (replayed)'), findsOneWidget);
+
+    await tester.tap(find.text('Replay demo (replayed)'));
+    await tester.pump(const Duration(milliseconds: 400));
+    await tester.pump(const Duration(milliseconds: 400));
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(find.text('REPLAYED'), findsOneWidget);
+  });
 }

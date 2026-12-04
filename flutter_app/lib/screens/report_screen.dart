@@ -100,11 +100,16 @@ class _ReportScreenState extends ConsumerState<ReportScreen> {
                     ],
                   ],
                   const SizedBox(height: 14),
-                  MagneticTap(
-                    child: FilledButton.icon(
-                      onPressed: _exporting ? null : _exportZip,
-                      icon: const Icon(Icons.download),
-                      label: Text(_exporting ? 'Exporting...' : 'Export ZIP'),
+                  Tooltip(
+                    message: st.isStaticDemo
+                        ? 'Static demo: run locally with uv run agenttrap report'
+                        : '',
+                    child: MagneticTap(
+                      child: FilledButton.icon(
+                        onPressed: (_exporting || st.isStaticDemo) ? null : _exportZip,
+                        icon: const Icon(Icons.download),
+                        label: Text(_exporting ? 'Exporting...' : 'Export ZIP'),
+                      ),
                     ),
                   ),
                 ],

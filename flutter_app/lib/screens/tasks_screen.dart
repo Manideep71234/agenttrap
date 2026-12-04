@@ -277,7 +277,7 @@ class _TaskInspectorSheetState extends ConsumerState<_TaskInspectorSheet> {
 
   Future<void> _load() async {
     try {
-      final d = await ref.read(apiClientProvider).getTaskDetail(widget.taskId);
+      final d = await ref.read(effectiveApiProvider).getTaskDetail(widget.taskId);
       if (mounted) setState(() => _detail = d);
     } catch (e) {
       if (mounted) setState(() => _error = e.toString());
@@ -308,6 +308,7 @@ class _TaskInspectorSheetState extends ConsumerState<_TaskInspectorSheet> {
 
   @override
   Widget build(BuildContext context) {
+    final isStatic = ref.watch(factoryProvider.select((s) => s.isStaticDemo));
     return DefaultTabController(
       length: 4,
       child: Column(
@@ -325,10 +326,15 @@ class _TaskInspectorSheetState extends ConsumerState<_TaskInspectorSheet> {
                   ),
                 ),
                 const SizedBox(width: 8),
-                FilledButton.icon(
-                  onPressed: _revalidating ? null : _revalidate,
-                  icon: const Icon(Icons.refresh),
-                  label: Text(_revalidating ? 'Running...' : 'Re-run 5 Gates'),
+                Tooltip(
+                  message: isStatic
+                      ? 'Static demo: run locally with uv run agenttrap validate --resume'
+                      : '',
+                  child: FilledButton.icon(
+                    onPressed: (_revalidating || isStatic) ? null : _revalidate,
+                    icon: const Icon(Icons.refresh),
+                    label: Text(_revalidating ? 'Running...' : 'Re-run 5 Gates'),
+                  ),
                 ),
               ],
             ),

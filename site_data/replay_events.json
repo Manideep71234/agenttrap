@@ -1,0 +1,125 @@
+[
+  {
+    "event": "step",
+    "data": {
+      "step": 0,
+      "label": "AST SCAN",
+      "message": "[REPLAY] Scanning itsdangerous seams (modules=0, pass_to_pass=0)..."
+    }
+  },
+  {
+    "event": "log",
+    "data": {
+      "message": "[REPLAY] Found 0 modules and 0 baseline pass-to-pass tests."
+    }
+  },
+  {
+    "event": "step",
+    "data": {
+      "step": 1,
+      "label": "TRAP SYNTHESIS",
+      "message": "[REPLAY] Synthesizing traps (0 attempted, 0 survived Oracle preflight)..."
+    }
+  },
+  {
+    "event": "step",
+    "data": {
+      "step": 2,
+      "label": "HARBOR EMIT",
+      "message": "[REPLAY] Emitted 0 Harbor task packages to dataset/."
+    }
+  },
+  {
+    "event": "step",
+    "data": {
+      "step": 3,
+      "label": "5-GATE VERIFY",
+      "message": "[REPLAY] Verifying 5 gates across 0 candidates..."
+    }
+  },
+  {
+    "event": "log",
+    "data": {
+      "message": "[REPLAY] task_001 (split_signed): accepted=True, mutation_kill=88%"
+    }
+  },
+  {
+    "event": "log",
+    "data": {
+      "message": "[REPLAY] task_002 (get_urlsafe_serializer): accepted=True, mutation_kill=100%"
+    }
+  },
+  {
+    "event": "log",
+    "data": {
+      "message": "[REPLAY] task_003 (hex_encode): accepted=True, mutation_kill=100%"
+    }
+  },
+  {
+    "event": "log",
+    "data": {
+      "message": "[REPLAY] task_004 (upgrade_legacy_serializer_payload): accepted=True, mutation_kill=100%"
+    }
+  },
+  {
+    "event": "log",
+    "data": {
+      "message": "[REPLAY] task_005 (safe_timestamp_to_datetime): accepted=True, mutation_kill=100%"
+    }
+  },
+  {
+    "event": "log",
+    "data": {
+      "message": "[REPLAY] task_006 (add_exception_context): accepted=True, mutation_kill=100%"
+    }
+  },
+  {
+    "event": "log",
+    "data": {
+      "message": "[REPLAY] task_007 (round_trip): accepted=True, mutation_kill=100%"
+    }
+  },
+  {
+    "event": "log",
+    "data": {
+      "message": "[REPLAY] task_008 (url_safe_b64encode): accepted=True, mutation_kill=100%"
+    }
+  },
+  {
+    "event": "log",
+    "data": {
+      "message": "[REPLAY] task_009 (compact_int_to_bytes): accepted=True, mutation_kill=100%"
+    }
+  },
+  {
+    "event": "log",
+    "data": {
+      "message": "[REPLAY] task_010 (register_serializer): accepted=True, mutation_kill=100%"
+    }
+  },
+  {
+    "event": "log",
+    "data": {
+      "message": "[REPLAY] task_011 (sign_and_verify): accepted=True, mutation_kill=100%"
+    }
+  },
+  {
+    "event": "log",
+    "data": {
+      "message": "[REPLAY] task_015 (base64_roundtrip): accepted=True, mutation_kill=100%"
+    }
+  },
+  {
+    "event": "log",
+    "data": {
+      "message": "[REPLAY] Complete: 0/0 passed 5 gates, avg mutation kill 0.0%."
+    }
+  },
+  {
+    "event": "done",
+    "data": {
+      "status": "VERIFIED",
+      "mode": "STATIC REPLAY"
+    }
+  }
+]

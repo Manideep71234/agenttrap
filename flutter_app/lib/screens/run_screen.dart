@@ -40,6 +40,8 @@ class _RunScreenState extends ConsumerState<RunScreen> {
     final notifier = ref.read(factoryProvider.notifier);
     final report = st.report;
     final isRunning = st.activeJobId != null;
+    final isStatic = st.isStaticDemo;
+    final controlsDisabled = isRunning || isStatic;
     final disableAnim = MediaQuery.maybeDisableAnimationsOf(context) ?? false;
     final animDur = disableAnim ? Duration.zero : const Duration(milliseconds: 200);
     final textTheme = Theme.of(context).textTheme;
@@ -69,13 +71,21 @@ class _RunScreenState extends ConsumerState<RunScreen> {
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  Text('Pipeline Launcher', style: textTheme.titleMedium),
+                  Expanded(
+                    child: Text(
+                      'Pipeline Launcher',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: textTheme.titleMedium,
+                    ),
+                  ),
+                  const SizedBox(width: 8),
                   Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
                       _PulseStatusPill(
                         label: st.statusLabel,
-                        isRunning: isRunning,
+                        isRunning: isRunning || st.isReplaying,
                         color: _statusColor(context, st.statusLabel),
                       ),
                       const SizedBox(width: 4),
@@ -231,51 +241,75 @@ class _RunScreenState extends ConsumerState<RunScreen> {
                         onChanged: (v) => setState(() => _count = v),
                       ),
                       const SizedBox(height: 12),
-                      MagneticTap(
-                        child: SizedBox(
-                          height: 52,
-                          width: double.infinity,
-                          child: FilledButton.icon(
-                            onPressed: isRunning
-                                ? null
-                                : () async {
-                                    await notifier.launchRun(
-                                      repoUrl: _repoCtrl.text,
-                                      commit: _commitCtrl.text,
-                                      count: _count.round(),
-                                    );
-                                    if (context.mounted) {
-                                      ScaffoldMessenger.of(context).showSnackBar(
-                                        SnackBar(
-                                          content: Text(
-                                            st.offlineMode
-                                                ? 'Replaying offline fixtures...'
-                                                : 'Launched live pipeline...',
-                                          ),
-                                        ),
+                      Tooltip(
+                        message: isStatic
+                            ? 'Static demo: run locally with uv run agenttrap generate --count ${_count.round()} --resume && uv run agenttrap validate --resume'
+                            : '',
+                        child: MagneticTap(
+                          child: SizedBox(
+                            height: 52,
+                            width: double.infinity,
+                            child: FilledButton.icon(
+                              onPressed: controlsDisabled
+                                  ? null
+                                  : () async {
+                                      await notifier.launchRun(
+                                        repoUrl: _repoCtrl.text,
+                                        commit: _commitCtrl.text,
+                                        count: _count.round(),
                                       );
-                                    }
-                                  },
-                            icon: const Icon(Icons.play_arrow),
-                            label: Text(st.offlineMode ? 'Replay Offline Demo' : 'Launch Run'),
+                                      if (context.mounted) {
+                                        ScaffoldMessenger.of(context).showSnackBar(
+                                          SnackBar(
+                                            content: Text(
+                                              st.offlineMode
+                                                  ? 'Replaying offline fixtures...'
+                                                  : 'Launched live pipeline...',
+                                            ),
+                                          ),
+                                        );
+                                      }
+                                    },
+                              icon: const Icon(Icons.play_arrow),
+                              label: Text(st.offlineMode ? 'Replay Offline Demo' : 'Launch Run'),
+                            ),
                           ),
                         ),
                       ),
+                      if (isStatic) ...[
+                        const SizedBox(height: 8),
+                        MagneticTap(
+                          child: SizedBox(
+                            height: 48,
+                            width: double.infinity,
+                            child: FilledButton.tonalIcon(
+                              onPressed: st.isReplaying ? null : notifier.replayStaticDemo,
+                              icon: const Icon(Icons.replay),
+                              label: Text(
+                                st.isReplaying ? 'Replaying demo...' : 'Replay demo (replayed)',
+                              ),
+                            ),
+                          ),
+                        ),
+                      ],
                       if (isRunning) ...[
                         const SizedBox(height: 8),
-                        SizedBox(
-                          height: 48,
-                          child: OutlinedButton.icon(
-                            onPressed: notifier.cancelRun,
-                            icon: const Icon(Icons.stop),
-                            label: const Text('Cancel'),
+                        Tooltip(
+                          message: isStatic ? 'Static demo: no live job to cancel' : '',
+                          child: SizedBox(
+                            height: 48,
+                            child: OutlinedButton.icon(
+                              onPressed: isStatic ? null : notifier.cancelRun,
+                              icon: const Icon(Icons.stop),
+                              label: const Text('Cancel'),
+                            ),
                           ),
                         ),
                       ],
                       const SizedBox(height: 12),
                       const Divider(),
                       const SizedBox(height: 12),
-                      _buildActionButtons(context, ref, isRunning, veryNarrow),
+                      _buildActionButtons(context, ref, controlsDisabled, isStatic, veryNarrow),
                     ],
                   ),
                 ),
@@ -291,8 +325,8 @@ class _RunScreenState extends ConsumerState<RunScreen> {
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
                       _AnimatedProgressSweep(
-                        active: isRunning,
-                        progress: isRunning
+                        active: isRunning || st.isReplaying,
+                        progress: (isRunning || st.isReplaying)
                             ? ((st.activeStep + 0.5) / steps.length).clamp(0.05, 1.0)
                             : (st.activeStep >= steps.length ? 1.0 : 0.0),
                       ),
@@ -306,7 +340,7 @@ class _RunScreenState extends ConsumerState<RunScreen> {
                                     child: _StepTile(
                                       title: steps[i],
                                       done: st.activeStep > i,
-                                      active: st.activeStep == i && isRunning,
+                                      active: st.activeStep == i && (isRunning || st.isReplaying),
                                       vertical: false,
                                     ),
                                   ),
@@ -320,7 +354,7 @@ class _RunScreenState extends ConsumerState<RunScreen> {
                                   child: _StepTile(
                                     title: steps[i],
                                     done: st.activeStep > i,
-                                    active: st.activeStep == i && isRunning,
+                                    active: st.activeStep == i && (isRunning || st.isReplaying),
                                     vertical: true,
                                   ),
                                 );
@@ -410,52 +444,59 @@ class _RunScreenState extends ConsumerState<RunScreen> {
   Widget _buildActionButtons(
     BuildContext context,
     WidgetRef ref,
-    bool isRunning,
+    bool disabled,
+    bool isStatic,
     bool stacked,
   ) {
     final notifier = ref.read(factoryProvider.notifier);
-    final analyzeBtn = MagneticTap(
-      child: SizedBox(
-        height: 48,
-        width: double.infinity,
-        child: FilledButton.tonalIcon(
-          onPressed: isRunning
-              ? null
-              : () async {
-                  final res = await ref.read(apiClientProvider).analyzeRepo();
-                  if (context.mounted) {
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      SnackBar(
-                        content: Text(
-                          'Analyzed: ${res['modules']} modules, ${res['pass_to_pass']} pass_to_pass',
+    final analyzeBtn = Tooltip(
+      message: isStatic ? 'Static demo: run locally with uv run agenttrap analyze' : '',
+      child: MagneticTap(
+        child: SizedBox(
+          height: 48,
+          width: double.infinity,
+          child: FilledButton.tonalIcon(
+            onPressed: disabled
+                ? null
+                : () async {
+                    final res = await ref.read(apiClientProvider).analyzeRepo();
+                    if (context.mounted) {
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        SnackBar(
+                          content: Text(
+                            'Analyzed: ${res['modules']} modules, ${res['pass_to_pass']} pass_to_pass',
+                          ),
                         ),
-                      ),
-                    );
-                  }
-                },
-          icon: const Icon(Icons.search),
-          label: const Text('Analyze'),
+                      );
+                    }
+                  },
+            icon: const Icon(Icons.search),
+            label: const Text('Analyze'),
+          ),
         ),
       ),
     );
-    final buildBtn = MagneticTap(
-      child: SizedBox(
-        height: 48,
-        width: double.infinity,
-        child: FilledButton.tonalIcon(
-          onPressed: isRunning
-              ? null
-              : () async {
-                  final res = await ref.read(apiClientProvider).buildDataset();
-                  await notifier.refreshAll();
-                  if (context.mounted) {
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      SnackBar(content: Text('Built dataset/: ${res['exported']} tasks')),
-                    );
-                  }
-                },
-          icon: const Icon(Icons.inventory_2_outlined),
-          label: const Text('Build'),
+    final buildBtn = Tooltip(
+      message: isStatic ? 'Static demo: run locally with uv run agenttrap build' : '',
+      child: MagneticTap(
+        child: SizedBox(
+          height: 48,
+          width: double.infinity,
+          child: FilledButton.tonalIcon(
+            onPressed: disabled
+                ? null
+                : () async {
+                    final res = await ref.read(apiClientProvider).buildDataset();
+                    await notifier.refreshAll();
+                    if (context.mounted) {
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        SnackBar(content: Text('Built dataset/: ${res['exported']} tasks')),
+                      );
+                    }
+                  },
+            icon: const Icon(Icons.inventory_2_outlined),
+            label: const Text('Build'),
+          ),
         ),
       ),
     );
